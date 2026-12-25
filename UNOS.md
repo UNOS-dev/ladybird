@@ -1,0 +1,49 @@
+# Ladybird for UNOS
+
+UNOS shows web pages with Ladybird's engine. This copy holds the changes UNOS needs, and works toward an engine written
+entirely in Rust.
+
+The `unos` branch starts at Ladybird 2026.52.0. **It has no changes to the engine yet.** `master` is Ladybird's own.
+The license is Ladybird's, BSD 2-Clause (see [LICENSE](LICENSE)).
+
+## Where the Rust work stands
+
+Sizes of source files in MB, without tests, measured on December 25, 2026:
+
+| Release | Released | C and C++ | Rust |
+|---|---|---:|---:|
+| 2026.50.2 | December 13 | 31.3 | 60.2 |
+| 2026.51.2 | December 21 | 27.7 | 72.4 |
+| 2026.52.0 | December 22 | 26.4 | 76.8 |
+
+These count every source file, so generated code is in them, and size says little about how hard a part is. The
+JavaScript engine, WebAssembly, style and most of layout are Rust already. The largest C++ parts in 2026.52.0:
+
+| Part | C++ (MB) | Notes |
+|---|---:|---|
+| LibWeb | 8.1 | mostly HTML 2.2, DOM 1.5, CSS 1.1, Page 0.6 |
+| LibWebView | 5.3 | the browser around the engine |
+| UI/Qt | 3.0 | UNOS has a window of its own and does not use this |
+| WebContent, Compositor | 1.5 | the programs that run and draw pages |
+| LibWebCommon, LibFetch, LibGfx, LibCore | 2.9 | |
+
+## Plan
+
+Ladybird's team converts several MB in a good week. Converting the same parts here would be thrown away at the next
+release, so this copy follows them and takes on what they have not.
+
+1. **Build it.** Make `unos` build from source for ARM64 and x86-64 Linux, and pass Ladybird's own tests.
+2. **Fix what UNOS needs.** Small, separate changes that are easy to carry to the next release:
+   - a click on a page that is still loading can be lost
+   - the first picture of a new page is sometimes not shown
+   - the rule for private network addresses does not cover links and WebSockets
+3. **Follow each weekly release.** Move our changes onto it, run the tests, measure again, and update the table above.
+4. **Convert what is left.** Pick parts that Ladybird has no work on, that UNOS uses, and that have good tests. Start
+   small and at the edges, such as LibRequests and LibHTTP. Each part must give the same results as the C++ before the
+   C++ goes.
+5. **Drop what UNOS does not use**, such as the Qt window, from our build. It stays in the source, to keep updates easy.
+6. **Replace outside libraries last.** These are C or C++ whatever Ladybird does: Skia and ANGLE (drawing), FFmpeg
+   (video), ICU and HarfBuzz (text), OpenSSL and curl (network), SQLite, and the image libraries. Each needs a Rust
+   library that is as good and as safe. Until then the engine's own code can be all Rust, but the whole program is not.
+
+Ladybird does not take changes from outside its team, so nothing here is sent to them.

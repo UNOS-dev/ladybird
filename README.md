@@ -1,3 +1,9 @@
+> [!NOTE]
+> This is an unofficial copy of [Ladybird](https://github.com/LadybirdBrowser/ladybird), kept for the web browser in
+> UNOS. It is not made or endorsed by the Ladybird project. Please report problems with Ladybird itself
+> [to Ladybird](https://github.com/LadybirdBrowser/ladybird/blob/master/ISSUES.md), after checking that they also happen
+> in an official release. What is different here, and why, is in [UNOS.md](UNOS.md).
+
 # Ladybird
 
 [Ladybird](https://ladybird.org) is a truly independent web browser, using a novel engine based on web standards.

@@ -18,7 +18,7 @@ Meta/build-engine.sh finished
 
 `finished` then has `libexec`, `lib` and `share`, and can be moved anywhere. `JOBS` sets how much runs at once and
 `LTO=ON` makes smaller, faster programs in much more time. The first build takes hours, because it builds the outside
-libraries too. It works for ARM64 Linux; x86-64 has not been built to the end yet.
+libraries too. It works for ARM64 and x86-64 Linux.
 
 ## Where the Rust work stands
 
@@ -46,8 +46,8 @@ JavaScript engine, WebAssembly, style and most of layout are Rust already. The l
 Ladybird's team converts several MB in a good week. Converting the same parts here would be thrown away at the next
 release, so this copy follows them and takes on what they have not.
 
-1. **Build it.** `unos` builds from source for ARM64 Linux, and the result passes UNOS's browser tests. Still to do:
-   x86-64, and Ladybird's own tests.
+1. **Build it.** `unos` builds from source for ARM64 and x86-64 Linux, and the results pass UNOS's browser tests. Still
+   to do: Ladybird's own tests.
 2. **Fix what UNOS needs.** Small, separate changes that are easy to carry to the next release:
    - the first picture of a new page is sometimes not shown
    - the rule for private network addresses does not cover links and WebSockets

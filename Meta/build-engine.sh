@@ -7,6 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export LADYBIRD_SOURCE_DIR=$PWD CC=${CC:-clang} CXX=${CXX:-clang++}
 jobs=${JOBS:-$(nproc)}
+# Without a version Ladybird takes itself for a development build: other folders for profiles, and no license list.
+version=${LADYBIRD_VERSION:-2026.52.0}
 out=${1:?name the folder for the finished files}
 if [ "${2:-}" != --pack-only ]; then
     python=$(python3 Meta/Utils/python_environment.py --print-bin | tr -d '\r')
@@ -14,7 +16,7 @@ if [ "${2:-}" != --pack-only ]; then
     [ -d Build/vcpkg-distribution/.git ] || PYTHONPATH=Meta python3 -c 'from pathlib import Path
 from Utils.build_vcpkg import build_vcpkg
 build_vcpkg(Path("Build/vcpkg-distribution").resolve())'
-    cmake --preset Distribution -B Build -DLADYBIRD_ENGINE_ONLY=ON -DBUILD_TESTING=OFF \
+    cmake --preset Distribution -B Build -DLADYBIRD_ENGINE_ONLY=ON -DBUILD_TESTING=OFF -DLADYBIRD_VERSION="$version" \
         -DLADYBIRD_BASELINE_CPU_TARGET=ON -DLADYBIRD_GENERATE_SYMBOL_FILES=OFF \
         -DLADYBIRD_ENABLE_LTO="${LTO:-OFF}" -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
         -DPython3_EXECUTABLE="$python/python" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"

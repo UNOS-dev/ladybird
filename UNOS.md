@@ -3,8 +3,22 @@
 UNOS shows web pages with Ladybird's engine. This copy holds the changes UNOS needs, and works toward an engine written
 entirely in Rust.
 
-The `unos` branch starts at Ladybird 2026.52.0. **It has no changes to the engine yet.** `master` is Ladybird's own.
+The `unos` branch starts at Ladybird 2026.52.0. **It has no changes to the engine yet**, only a way to build it without
+Ladybird's window. `master` is Ladybird's own.
 The license is Ladybird's, BSD 2-Clause (see [LICENSE](LICENSE)).
+
+## Build the engine
+
+UNOS has a window of its own, so it needs Ladybird's helper programs and not the Qt window. With the packages of
+[Ladybird's build instructions](Documentation/BuildInstructionsLadybird.md), except Qt:
+
+```bash
+Meta/build-engine.sh finished
+```
+
+`finished` then has `libexec`, `lib` and `share`, and can be moved anywhere. `JOBS` sets how much runs at once and
+`LTO=ON` makes smaller, faster programs in much more time. The first build takes hours, because it builds the outside
+libraries too. It works for ARM64 Linux; x86-64 has not been built to the end yet.
 
 ## Where the Rust work stands
 
@@ -32,9 +46,9 @@ JavaScript engine, WebAssembly, style and most of layout are Rust already. The l
 Ladybird's team converts several MB in a good week. Converting the same parts here would be thrown away at the next
 release, so this copy follows them and takes on what they have not.
 
-1. **Build it.** Make `unos` build from source for ARM64 and x86-64 Linux, and pass Ladybird's own tests.
+1. **Build it.** `unos` builds from source for ARM64 Linux, and the result passes UNOS's browser tests. Still to do:
+   x86-64, and Ladybird's own tests.
 2. **Fix what UNOS needs.** Small, separate changes that are easy to carry to the next release:
-   - a click on a page that is still loading can be lost
    - the first picture of a new page is sometimes not shown
    - the rule for private network addresses does not cover links and WebSockets
 3. **Follow each weekly release.** Move our changes onto it, run the tests, measure again, and update the table above.

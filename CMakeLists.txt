@@ -138,6 +138,16 @@ endif()
 
 if (ENABLE_GUI_TARGETS)
     add_subdirectory(Services)
+    if (LADYBIRD_ENGINE_ONLY)
+        # Another program is the window, and talks to the Hub as UI/Qt does.
+        set_target_properties(${ladybird_helper_processes} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${IN_BUILD_PREFIX}${CMAKE_INSTALL_LIBEXECDIR}")
+        add_custom_target(ladybird_engine DEPENDS ${ladybird_helper_processes})
+        include(UI/cmake/ResourceFiles.cmake)
+        install_ladybird_resources(share/Lagom engine)
+        add_dependencies(ladybird_engine generate_licenses)
+        return()
+    endif()
     add_subdirectory(UI)
 
     include(check_skia_confinement)

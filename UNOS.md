@@ -3,8 +3,8 @@
 UNOS shows web pages with Ladybird's engine. This copy holds the changes UNOS needs, and works toward an engine written
 entirely in Rust.
 
-The `unos` branch starts at Ladybird 2026.52.0. **It has no changes to the engine yet**, only a way to build it without
-Ladybird's window. `master` is Ladybird's own.
+The `unos` branch starts at Ladybird 2026.52.0. It has a way to build it without Ladybird's window,
+and the [changes to the engine](#changes-to-the-engine) below. `master` is Ladybird's own.
 The license is Ladybird's, BSD 2-Clause (see [LICENSE](LICENSE)).
 
 ## Build the engine
@@ -19,6 +19,14 @@ Meta/build-engine.sh finished
 `finished` then has `libexec`, `lib` and `share`, and can be moved anywhere. `JOBS` sets how much runs at once and
 `LTO=ON` makes smaller, faster programs in much more time. The first build takes hours, because it builds the outside
 libraries too. It works for ARM64 and x86-64 Linux.
+
+## Changes to the engine
+
+- **WebGL that is too slow stops.** Without a graphics driver, the Compositor draws WebGL on the processor, on the
+  thread that all pages wait for. A heavy effect could hold up a click for as long as the page was open. A page now
+  waits for each of its frames and measures it. When they fall three seconds behind, its contexts are lost for good, and
+  the page goes on without them. Not measured: an OffscreenCanvas in a worker. The code is in
+  [context_loss.rs](Libraries/LibWeb/Bindings/Rust/src/web_gl/context_loss.rs).
 
 ## Where the Rust work stands
 

@@ -8,12 +8,14 @@
 //! context of either kind.
 
 use core::ffi::c_void;
+use std::time::Instant;
 
 use libjs_rust::api::Vm;
 
 use super::canvas::Canvas;
 use super::context_loss::{
-    fire_webgl_context_event, lose_contexts_of_this_thread, register_context, restore_contexts_of_this_thread,
+    fire_webgl_context_event, lose_contexts_of_this_thread, lose_too_slow_contexts, note_frame, register_context,
+    restore_contexts_of_this_thread, webgl_is_too_slow,
 };
 use super::host::{ContextCreation, RemoteContext};
 use super::proxy::recorder::Proxy;
@@ -42,6 +44,9 @@ pub(super) fn create_remote_context(
         stencil: context_attributes.stencil,
         antialias: context_attributes.antialias,
     };
+    if webgl_is_too_slow() {
+        return None;
+    }
     let connection = canvas.compositor_connection()?;
     // SAFETY: The canvas handed over a reference to the connection.
     unsafe { RemoteContext::create(connection, &creation) }
@@ -129,6 +134,13 @@ pub extern "C" fn web_webgl_context_present_for_compositing(context: &InterfaceC
     with_context(context, |context| {
         let preserve_drawing_buffer = context.context_creation_parameters.preserve_drawing_buffer;
         context.proxy.present_canvas_for_compositing(preserve_drawing_buffer);
+        // NB: Without a GPU, the Compositor draws WebGL on the thread that everything else of the browser waits for.
+        //     Waiting here keeps a page from queueing up frames there, and tells how long a frame takes.
+        let started = Instant::now();
+        context.proxy.wait_until_presented();
+        if note_frame(started) {
+            lose_too_slow_contexts(Vm::of_this_thread(), context.context_ref());
+        }
     });
 }
 

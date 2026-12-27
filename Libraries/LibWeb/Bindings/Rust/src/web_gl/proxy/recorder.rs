@@ -527,6 +527,11 @@ impl<T: Transport> Proxy<T> {
         self.transport().present_canvas(preserve_drawing_buffer);
     }
 
+    /// Waits until the Compositor has drawn everything up to the last presented frame.
+    pub(crate) fn wait_until_presented(&self) {
+        self.transport().wait_until_published_commands_executed();
+    }
+
     pub(crate) fn clear_drawing_buffer(&self) {
         if self.lost.get() {
             return;

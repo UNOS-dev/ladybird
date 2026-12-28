@@ -27,6 +27,11 @@ libraries too. It works for ARM64 and x86-64 Linux.
   waits for each of its frames and measures it. When they fall three seconds behind, its contexts are lost for good, and
   the page goes on without them. Not measured: an OffscreenCanvas in a worker. The code is in
   [context_loss.rs](Libraries/LibWeb/Bindings/Rust/src/web_gl/context_loss.rs).
+- **Sound without a sound daemon.** Ladybird plays through PulseAudio, which UNOS does not have, so pages were silent.
+  With `-DLADYBIRD_AUDIO_BACKEND=UNOS`, which `Meta/build-engine.sh` sets, the AudioServer writes to UNOS's own sound
+  file, `/run/unos/sound`. Its sandbox lets it open that one file, and no longer connect to a daemon. The code is in
+  [PlaybackStreamUnos.cpp](Services/AudioServer/PlaybackStreamUnos.cpp). Not there yet: the microphone, and choosing
+  between speakers.
 
 ## Where the Rust work stands
 

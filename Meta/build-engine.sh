@@ -16,7 +16,7 @@ if [ "${2:-}" != --pack-only ]; then
     [ -d Build/vcpkg-distribution/.git ] || PYTHONPATH=Meta python3 -c 'from pathlib import Path
 from Utils.build_vcpkg import build_vcpkg
 build_vcpkg(Path("Build/vcpkg-distribution").resolve())'
-    cmake --preset Distribution -B Build -DLADYBIRD_ENGINE_ONLY=ON -DBUILD_TESTING=OFF -DLADYBIRD_VERSION="$version" \
+    cmake --preset Distribution -B Build -DLADYBIRD_ENGINE_ONLY=ON -DLADYBIRD_AUDIO_BACKEND=UNOS -DBUILD_TESTING=OFF -DLADYBIRD_VERSION="$version" \
         -DLADYBIRD_BASELINE_CPU_TARGET=ON -DLADYBIRD_GENERATE_SYMBOL_FILES=OFF \
         -DLADYBIRD_ENABLE_LTO="${LTO:-OFF}" -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
         -DPython3_EXECUTABLE="$python/python" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX"

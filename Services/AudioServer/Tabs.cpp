@@ -20,7 +20,12 @@ namespace AudioServer {
 
 // The device never underruns, since the mix is silence where no client has frames, so its own buffer can stay well
 // below the lookahead the clients keep in their rings.
+#if defined(AUDIOSERVER_UNOS)
+// Programs share few processors with what draws the desktop, which can hold one up for 85 ms.
+static constexpr u32 DEVICE_TARGET_LATENCY_MS = 120;
+#else
 static constexpr u32 DEVICE_TARGET_LATENCY_MS = 40;
+#endif
 
 Tabs& Tabs::the()
 {

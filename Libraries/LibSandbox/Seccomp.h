@@ -29,6 +29,8 @@ public:
     void allow_socket_pairs();
     void broker_unix_socket_connections();
     void allow_pulseaudio_client_file_operations();
+    // Opening UNOS's sound file, for reading and writing. Landlock decides that it is only that file.
+    void allow_opening_a_sound_file();
     void refuse_writable_file_opens();
     // Fail executable mappings with EPERM, as on a noexec filesystem, without killing the process.
     void refuse_executable_mappings();

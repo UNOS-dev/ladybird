@@ -41,6 +41,9 @@ if (LADYBIRD_AUDIO_BACKEND STREQUAL "PULSE")
     )
     target_compile_definitions(audioserverservice PRIVATE AUDIOSERVER_PLAYBACK_BACKEND=1 AUDIOSERVER_CAPTURE_BACKEND=1 AUDIOSERVER_DEVICE_WATCH=1)
     target_link_libraries(audioserverservice PRIVATE PkgConfig::PULSEAUDIO)
+elseif (LADYBIRD_AUDIO_BACKEND STREQUAL "UNOS")
+    target_sources(audioserverservice PRIVATE PlaybackStreamUnos.cpp)
+    target_compile_definitions(audioserverservice PUBLIC AUDIOSERVER_UNOS=1 PRIVATE AUDIOSERVER_PLAYBACK_BACKEND=1)
 elseif (LADYBIRD_AUDIO_BACKEND STREQUAL "AUDIO_UNIT")
     target_sources(audioserverservice PRIVATE
         AudioDevicesCoreAudio.cpp

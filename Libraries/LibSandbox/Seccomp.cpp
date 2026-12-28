@@ -2504,6 +2504,23 @@ void SeccompPolicy::allow_pulseaudio_client_file_operations()
     append(BPF_STMT(BPF_ALU | BPF_ADD | BPF_K, 0));
 }
 
+void SeccompPolicy::allow_opening_a_sound_file()
+{
+    static constexpr u32 open_flags = O_RDWR | O_NONBLOCK | O_CLOEXEC;
+#ifdef __NR_open
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_open, 0, 4));
+    append(SECCOMP_LOAD_ARGUMENT(1));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, open_flags, 0, 1));
+    append(path_syscall_action());
+    append(SECCOMP_LOAD_SYSCALL_NR);
+#endif
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_openat, 0, 4));
+    append(SECCOMP_LOAD_ARGUMENT(2));
+    append(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, open_flags, 0, 1));
+    append(path_syscall_action());
+    append(SECCOMP_LOAD_SYSCALL_NR);
+}
+
 // Refuses an open for writing the way Landlock refuses a write, rather than killing the process, for a library that tries
 // one and carries on when it can't. A read-only open falls through to whatever else the policy allows.
 void SeccompPolicy::refuse_writable_file_opens()

@@ -5,6 +5,7 @@
  */
 
 #include <AK/LexicalPath.h>
+#include <AudioServer/PlaybackStreamUnos.h>
 #include <AudioServer/Sandbox.h>
 #include <LibCore/Directory.h>
 #include <LibCore/StandardPaths.h>
@@ -29,11 +30,15 @@ ErrorOr<void> apply_sandbox(StringView)
     TRY(Sandbox::add_loaded_library_directories(paths, build_root));
     TRY(Sandbox::add_path_if_exists(paths, "/proc/self"sv, Sandbox::PathRule::Access::ReadOnly));
 
+#if defined(AUDIOSERVER_UNOS)
+    TRY(Sandbox::add_path_if_exists(paths, StringView { Audio::unos_sound_file, __builtin_strlen(Audio::unos_sound_file) }, Sandbox::PathRule::Access::ReadWrite));
+#else
     // libpulse still keeps its cookie and runtime files in these, so they stay readable.
     auto pulse_runtime_path = LexicalPath::join(TRY(Core::StandardPaths::runtime_directory()), "pulse"sv).string();
     TRY(Core::Directory::create(pulse_runtime_path, Core::Directory::CreateDirectories::Yes, 0700));
     TRY(Sandbox::add_path_if_exists(paths, pulse_runtime_path, Sandbox::PathRule::Access::ReadOnly));
     TRY(Sandbox::add_path_if_exists(paths, LexicalPath::join(Core::StandardPaths::config_directory(), "pulse"sv).string(), Sandbox::PathRule::Access::ReadOnly));
+#endif
     TRY(Sandbox::restrict_filesystem(paths.span()));
 
     Sandbox::SeccompPolicy policy;
@@ -42,8 +47,12 @@ ErrorOr<void> apply_sandbox(StringView)
     policy.allow_file_descriptor_operations();
     policy.allow_ipc();
     policy.allow_socket_pairs();
+#if defined(AUDIOSERVER_UNOS)
+    policy.allow_opening_a_sound_file();
+#else
     policy.broker_unix_socket_connections();
     policy.allow_pulseaudio_client_file_operations();
+#endif
     policy.allow_common_runtime();
     TRY(policy.install());
     return {};

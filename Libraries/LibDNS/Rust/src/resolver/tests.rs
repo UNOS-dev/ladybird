@@ -1454,6 +1454,22 @@ fn system_resolver_failures_are_not_cached_as_missing_addresses() {
 }
 
 #[test]
+fn system_resolver_is_asked_again_about_a_name_without_addresses() {
+    let mut harness = Harness::new(None);
+    let first = harness.lookup("example.com");
+    let (a, aaaa) = system_requests(&mut harness);
+    harness.system_resolved(a, Ok(vec![]));
+    harness.system_resolved(aaaa.unwrap(), Ok(vec![]));
+    assert!(harness.done.contains_key(&first));
+
+    let second = harness.lookup("example.com");
+    let (a, aaaa) = system_requests(&mut harness);
+    harness.system_resolved(a, Ok(vec![IpAddr::V4(A_ADDRESS)]));
+    harness.system_resolved(aaaa.unwrap(), Ok(vec![]));
+    assert_eq!(harness.addresses(second), vec![IpAddr::V4(A_ADDRESS)]);
+}
+
+#[test]
 fn system_resolver_answers_say_nothing_about_types_it_was_not_asked_about() {
     let mut harness = Harness::new(None);
     let first = harness.lookup_with(
@@ -1471,16 +1487,17 @@ fn system_resolver_answers_say_nothing_about_types_it_was_not_asked_about() {
 }
 
 #[test]
-fn system_resolver_finding_no_addresses_is_the_same_answer_before_and_after_caching() {
+fn system_resolver_finding_no_addresses_is_the_same_answer_each_time() {
     let mut harness = Harness::new(None);
     let first = harness.lookup_with("example.com", &[ResourceType::A], LookupOptions::default());
     let (a, _) = system_requests(&mut harness);
     harness.system_resolved(a, Ok(vec![]));
     assert!(harness.addresses(first).is_empty());
 
-    let cached = harness.lookup_with("example.com", &[ResourceType::A], LookupOptions::default());
-    assert!(harness.system.is_empty());
-    assert!(harness.addresses(cached).is_empty());
+    let again = harness.lookup_with("example.com", &[ResourceType::A], LookupOptions::default());
+    let (a, _) = system_requests(&mut harness);
+    harness.system_resolved(a, Ok(vec![]));
+    assert!(harness.addresses(again).is_empty());
 }
 
 #[test]

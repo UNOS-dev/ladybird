@@ -1099,9 +1099,14 @@ impl Resolver {
         // A family the system resolver looked up and found no addresses of has none, as far as it knows. It says
         // nothing about for how long, so that holds as long as addresses it finds would. A family it failed to look up,
         // or was not asked about, may well have some.
+        //
+        // A name without any address is not remembered. A resolver that lost its network for a moment, or a server that
+        // stumbled, can say so of a name that has one, and a page that tries again would be refused without a question.
+        let has_addresses =
+            state.entry.has_record_of_type(ResourceType::A) || state.entry.has_record_of_type(ResourceType::AAAA);
         let negative_expiration = now + Duration::from_secs(u64::from(SYSTEM_RESOLVER_SYNTHETIC_TTL_SECONDS));
         for (lookup, rtype) in [(state.a, ResourceType::A), (state.aaaa, ResourceType::AAAA)] {
-            if lookup == FamilyLookup::Answered && !state.entry.has_record_of_type(rtype) {
+            if lookup == FamilyLookup::Answered && has_addresses && !state.entry.has_record_of_type(rtype) {
                 state.entry.add_negative_answer(rtype, negative_expiration);
             }
         }

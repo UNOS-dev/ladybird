@@ -557,6 +557,7 @@ void BrowserArguments::add_options(Core::ArgsParser& args_parser)
 #else
     args_parser.add_option(webdriver_browser_endpoint, "Path to WebDriver IPC for the browser", "webdriver-browser-path", 0, "path", Core::ArgsParser::OptionHideMode::CommandLineAndMarkdown);
 #endif
+    args_parser.add_option(is_only_user_of_profile, "Keep everything a page stores, although WebDriver drives the browser, as no other browser uses its profile", "only-user-of-profile", 0, Core::ArgsParser::OptionHideMode::CommandLineAndMarkdown);
     args_parser.add_option(enable_test_mode, "Enable test mode", "test-mode");
     args_parser.add_option(log_all_js_exceptions, "Log all JavaScript exceptions", "log-all-js-exceptions");
     args_parser.add_option(disable_http_memory_cache, "Disable HTTP memory cache", "disable-http-memory-cache");
@@ -748,6 +749,7 @@ ErrorOr<void> BrowserArguments::build_options(BrowserOptions& browser_options, R
 
     if (webdriver_browser_endpoint.has_value())
         browser_options.webdriver_browser_endpoint = *webdriver_browser_endpoint;
+    browser_options.is_only_user_of_profile = is_only_user_of_profile;
 
     auto http_disk_cache_mode = HTTPDiskCacheMode::Enabled;
     if (disable_http_disk_cache)
@@ -2983,7 +2985,8 @@ ErrorOr<void> Application::launch_services()
 
         // A headless run, a browser that WebDriver drives, and one that logs process statistics never join a browser
         // already running on their profile.
-        auto might_share_profile = m_browser_options.headless_mode.has_value() || m_browser_options.webdriver_browser_endpoint.has_value() || m_stats_log;
+        auto never_joins_browser = m_browser_options.headless_mode.has_value() || m_browser_options.webdriver_browser_endpoint.has_value() || m_stats_log;
+        auto might_share_profile = never_joins_browser && !m_browser_options.is_only_user_of_profile;
 
         if (cookies_outcome == Database::MigrationOutcome::Success) {
             // FIXME: The UI decides which windows to restore after the Hub opens the jar. Account for an explicit
@@ -3026,7 +3029,7 @@ ErrorOr<void> Application::launch_services()
             m_download_store = DownloadStore::create_disabled();
 
         // Recovery rewrites session state, so it must not run on a profile another browser may be using.
-        m_persists_sessions = !might_share_profile;
+        m_persists_sessions = !never_joins_browser;
     } else {
         m_default_session->cookie_jar = CookieJar::create();
         m_default_session->hsts_store = HSTSStore::create();

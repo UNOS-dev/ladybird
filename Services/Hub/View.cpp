@@ -411,9 +411,9 @@ void View::forward_callbacks_to_ui(bool is_tab)
     on_enter_tooltip_area = forward_event<Messages::HubClient::ViewEnterTooltipArea>(*this);
     on_leave_tooltip_area = forward_event<Messages::HubClient::ViewLeaveTooltipArea>(*this);
     on_content_blocking_change = forward_event<Messages::HubClient::ViewContentBlockingChange>(*this);
-    on_request_alert = forward_event<Messages::HubClient::ViewRequestAlert>(*this);
-    on_request_confirm = forward_event<Messages::HubClient::ViewRequestConfirm>(*this);
-    on_request_prompt = forward_event<Messages::HubClient::ViewRequestPrompt>(*this);
+    on_request_alert = [this, forward = forward_event<Messages::HubClient::ViewRequestAlert>(*this)](auto const& message) { forward(message, user_prompt_url()); };
+    on_request_confirm = [this, forward = forward_event<Messages::HubClient::ViewRequestConfirm>(*this)](auto const& message) { forward(message, user_prompt_url()); };
+    on_request_prompt = [this, forward = forward_event<Messages::HubClient::ViewRequestPrompt>(*this)](auto const& message, auto const& default_value) { forward(message, default_value, user_prompt_url()); };
     on_app_call = forward_event<Messages::HubClient::ViewAppCall>(*this);
     on_evaluated_for_app = forward_event<Messages::HubClient::ViewEvaluatedForApp>(*this);
     on_request_set_prompt_text = forward_event<Messages::HubClient::ViewRequestSetPromptText>(*this);

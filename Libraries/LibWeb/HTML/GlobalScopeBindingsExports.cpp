@@ -283,18 +283,18 @@ size_t web_html_event_loop_termination_nesting_level()
 
 void web_html_window_page_did_request_alert(DOM::EventTarget* target, FlatPtr message)
 {
-    as_window(target).page().did_request_alert(Utf16String::from_raw(message));
+    as_window(target).page().did_request_alert(Utf16String::from_raw(message), as_window(target).associated_document().url().serialize());
 }
 
 bool web_html_window_page_did_request_confirm(DOM::EventTarget* target, FlatPtr message)
 {
-    return as_window(target).page().did_request_confirm(Utf16String::from_raw(message));
+    return as_window(target).page().did_request_confirm(Utf16String::from_raw(message), as_window(target).associated_document().url().serialize());
 }
 
 bool web_html_window_page_did_request_prompt(DOM::EventTarget* target, FlatPtr message, FlatPtr default_, FlatPtr* result)
 {
     *result = 0;
-    auto answer = as_window(target).page().did_request_prompt(Utf16String::from_raw(message), Utf16String::from_raw(default_));
+    auto answer = as_window(target).page().did_request_prompt(Utf16String::from_raw(message), Utf16String::from_raw(default_), as_window(target).associated_document().url().serialize());
     if (!answer.has_value())
         return false;
     *result = answer.release_value().to_raw_leaked();

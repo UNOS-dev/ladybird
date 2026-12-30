@@ -721,7 +721,9 @@ public:
     void did_close_browsing_context(Badge<WebContentPage>);
     void run_webdriver_user_prompt_handling(Function<void(Web::WebDriver::Response)> on_complete);
     void did_complete_webdriver_user_prompt_handling(Badge<WebContentPage>, u64 request_id, Web::WebDriver::Response);
-    void did_open_user_prompt(Badge<WebContentPage>);
+    void did_open_user_prompt(Badge<WebContentPage>, String const& url);
+    // The address of the document that opened the current dialog, which may be one of a frame.
+    String const& user_prompt_url() const { return m_user_prompt_url; }
 
     // NB: Under WebDriver, a renderer has some of the browser's powers only while it runs a command that needs them.
     bool is_running_webdriver_command_to_select_file(WebContentPage const&, u64 command_id, StringView path) const;
@@ -1517,6 +1519,7 @@ protected:
         Function<void()> show;
     };
     Vector<WaitingDialog> m_waiting_dialogs;
+    String m_user_prompt_url;
     RefPtr<WebContentPage> m_dialog_page;
 
     HashMap<GeolocationRequestKey, Core::GeolocationProvider::RequestId> m_geolocation_position_request_ids;

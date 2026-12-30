@@ -510,10 +510,10 @@ private:
     virtual void did_evaluate_javascript_in_debugger_frame(u64 request_id, Optional<String> error, DebuggerEvaluationResult result) override;
     virtual void did_get_debugger_object_properties(u64 request_id, Optional<String> error, DebuggerObjectProperties properties) override;
     virtual void did_get_debugger_source_positions(u64 request_id, Vector<DebuggerSourcePosition> positions) override;
-    virtual void did_request_alert(Utf16String message) override;
+    virtual void did_request_alert(Utf16String message, String url) override;
     virtual void did_request_before_unload(Web::HTML::CrossProcessId check_id, String source) override;
-    virtual void did_request_confirm(Utf16String message) override;
-    virtual void did_request_prompt(Utf16String message, Utf16String default_) override;
+    virtual void did_request_confirm(Utf16String message, String url) override;
+    virtual void did_request_prompt(Utf16String message, Utf16String default_, String url) override;
     virtual void did_call_app(u64 call_id, Web::HTML::CrossProcessId document_id, Utf16String text) override;
     virtual void did_evaluate_for_app(u64 request_id, Optional<Utf16String> json) override;
     virtual void did_change_favicon(Web::HTML::CrossProcessId document_id, Optional<URL::URL> icon_url, Optional<Gfx::ShareableBitmap> favicon, Web::HTML::FaviconChangeCause cause) override;

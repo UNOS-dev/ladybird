@@ -364,7 +364,6 @@ pub(crate) enum CreatedElementName {
     Li,
     Span,
     Button,
-    Label,
     Style,
     Summary,
 }
@@ -395,7 +394,6 @@ pub(crate) fn create_html_element(
         CreatedElementName::Li => ("li", &namespace::HTML),
         CreatedElementName::Span => ("span", &namespace::HTML),
         CreatedElementName::Button => ("button", &namespace::HTML),
-        CreatedElementName::Label => ("label", &namespace::HTML),
         CreatedElementName::Style => ("style", &namespace::HTML),
         CreatedElementName::Summary => ("summary", &namespace::HTML),
     };

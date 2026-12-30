@@ -1777,9 +1777,9 @@ void PageClient::page_did_stop_geolocation_position_watch(u64 request_id)
     client().async_did_stop_geolocation_position_watch(m_id, request_id);
 }
 
-void PageClient::page_did_request_alert(Utf16String const& message)
+void PageClient::page_did_request_alert(Utf16String const& message, String const& url)
 {
-    client().async_did_request_alert(m_id, message);
+    client().async_did_request_alert(m_id, message, url);
 
     if (m_webdriver)
         m_webdriver->page_did_open_dialog({});
@@ -1798,9 +1798,9 @@ void PageClient::page_did_request_before_unload(Web::HTML::CrossProcessId check_
         m_webdriver->page_did_open_dialog({});
 }
 
-void PageClient::page_did_request_confirm(Utf16String const& message)
+void PageClient::page_did_request_confirm(Utf16String const& message, String const& url)
 {
-    client().async_did_request_confirm(m_id, message);
+    client().async_did_request_confirm(m_id, message, url);
 
     if (m_webdriver)
         m_webdriver->page_did_open_dialog({});
@@ -1811,9 +1811,9 @@ void PageClient::confirm_closed(bool accepted)
     page().confirm_closed(accepted);
 }
 
-void PageClient::page_did_request_prompt(Utf16String const& message, Utf16String const& default_)
+void PageClient::page_did_request_prompt(Utf16String const& message, Utf16String const& default_, String const& url)
 {
-    client().async_did_request_prompt(m_id, message, default_);
+    client().async_did_request_prompt(m_id, message, default_, url);
 
     if (m_webdriver)
         m_webdriver->page_did_open_dialog({});

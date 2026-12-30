@@ -1282,19 +1282,19 @@ void HubConnection::view_content_blocking_change(u64 view_id, WebView::ContentBl
         view->on_content_blocking_change(move(snapshot));
 }
 
-void HubConnection::view_request_alert(u64 view_id, Utf16String message)
+void HubConnection::view_request_alert(u64 view_id, Utf16String message, String)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_request_alert)
         view->on_request_alert(move(message));
 }
 
-void HubConnection::view_request_confirm(u64 view_id, Utf16String message)
+void HubConnection::view_request_confirm(u64 view_id, Utf16String message, String)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_request_confirm)
         view->on_request_confirm(move(message));
 }
 
-void HubConnection::view_request_prompt(u64 view_id, Utf16String message, Utf16String default_value)
+void HubConnection::view_request_prompt(u64 view_id, Utf16String message, Utf16String default_value, String)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_request_prompt)
         view->on_request_prompt(move(message), move(default_value));

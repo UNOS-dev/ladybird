@@ -235,9 +235,9 @@ private:
     virtual void view_enter_tooltip_area(u64 view_id, ByteString tooltip) override;
     virtual void view_leave_tooltip_area(u64 view_id) override;
     virtual void view_content_blocking_change(u64 view_id, WebView::ContentBlockingSnapshot snapshot) override;
-    virtual void view_request_alert(u64 view_id, Utf16String message) override;
-    virtual void view_request_confirm(u64 view_id, Utf16String message) override;
-    virtual void view_request_prompt(u64 view_id, Utf16String message, Utf16String default_value) override;
+    virtual void view_request_alert(u64 view_id, Utf16String message, String) override;
+    virtual void view_request_confirm(u64 view_id, Utf16String message, String) override;
+    virtual void view_request_prompt(u64 view_id, Utf16String message, Utf16String default_value, String) override;
     virtual void view_request_authentication(u64 view_id, u64 request_id, URL::URL url, bool navigates_top_level_traversable) override;
     virtual void view_cancel_authentication_request(u64 view_id, u64 request_id) override;
     virtual void view_page_cover_change(u64 view_id, bool is_covered) override;

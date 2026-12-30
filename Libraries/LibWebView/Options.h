@@ -120,6 +120,9 @@ struct BrowserOptions {
     ProfileTool profile_tool { ProfileTool::Callgrind };
     Optional<ByteString> profile_output {};
     Optional<ByteString> webdriver_browser_endpoint {};
+    // A driven browser may share its profile with others, and then keeps some of it in memory only. The program that
+    // starts it can tell that it does not.
+    bool is_only_user_of_profile { false };
     Optional<DNSSettings> dns_settings {};
     Optional<u16> devtools_port;
     EnableContentBlocker enable_content_blocker { EnableContentBlocker::Yes };

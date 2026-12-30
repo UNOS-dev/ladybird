@@ -381,16 +381,16 @@ public:
 
     void did_receive_network_activity(Fetch::Engine::Event::TransportActivity const&);
 
-    void did_request_alert(Utf16String const& message);
+    void did_request_alert(Utf16String const& message, String const& url);
     void alert_closed();
 
     bool did_request_before_unload(HTML::CrossProcessId check_id, String const& source, HTML::EventLoop&);
     void before_unload_closed(bool accepted);
 
-    bool did_request_confirm(Utf16String const& message);
+    bool did_request_confirm(Utf16String const& message, String const& url);
     void confirm_closed(bool accepted);
 
-    Optional<Utf16String> did_request_prompt(Utf16String const& message, Utf16String const& default_);
+    Optional<Utf16String> did_request_prompt(Utf16String const& message, Utf16String const& default_, String const& url);
     void prompt_closed(Optional<Utf16String> response);
 
     // See HTML/AppScript.h.
@@ -799,6 +799,8 @@ private:
 
     PendingDialog m_pending_dialog { PendingDialog::None };
     Optional<Utf16String> m_pending_dialog_text;
+    // Whether a document of this page opened the pending dialog, rather than one of another page of the tab.
+    bool m_waits_for_own_dialog { false };
     Optional<Empty> m_pending_alert_response;
     Optional<bool> m_pending_before_unload_response;
     Optional<bool> m_pending_confirm_response;
@@ -1084,10 +1086,10 @@ public:
     virtual void page_did_leave_tooltip_area() { }
     virtual void page_did_change_favicon(HTML::CrossProcessId, Optional<URL::URL> const&, Optional<Gfx::Bitmap const&>, HTML::FaviconChangeCause) { }
     virtual void page_did_change_media_session_state(Optional<MediaSession::MediaSessionState> const&) { }
-    virtual void page_did_request_alert(Utf16String const&) { }
+    virtual void page_did_request_alert(Utf16String const&, [[maybe_unused]] String const& url) { }
     virtual void page_did_request_before_unload(HTML::CrossProcessId, String const&) { }
-    virtual void page_did_request_confirm(Utf16String const&) { }
-    virtual void page_did_request_prompt(Utf16String const&, Utf16String const&) { }
+    virtual void page_did_request_confirm(Utf16String const&, [[maybe_unused]] String const& url) { }
+    virtual void page_did_request_prompt(Utf16String const&, Utf16String const&, [[maybe_unused]] String const& url) { }
     virtual void page_did_call_app([[maybe_unused]] u64 call_id, HTML::CrossProcessId, Utf16String const&) { }
     virtual void page_did_request_set_prompt_text(Utf16String const&) { }
     virtual void page_did_request_accept_dialog() { }

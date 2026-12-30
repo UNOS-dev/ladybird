@@ -1255,10 +1255,12 @@ fn create_file_input_shadow_tree(main_thread: &mut MainThread<'_>, input: NodeRe
     append(main_thread, shadow_root, button);
     associate(main_thread, button, ShadowHostPseudoElement::FileSelectorButton);
 
+    // NB: Not a label element, as that has activation behavior of its own. A click on the text would then do nothing,
+    //     where other engines open the file picker for a click anywhere on the input.
     let label = create_element_with(
         main_thread,
         input,
-        CreatedElementName::Label,
+        CreatedElementName::Span,
         &[(ak::fly_string_raw!("style"), "padding-left: 4px;")],
     );
     set_part(&parts.file_label, Some(label));

@@ -1501,10 +1501,11 @@ static auto spin_event_loop_until_dialog_closed(Page& page, HTML::EventLoop* eve
     return (page.*response).release_value();
 }
 
-void Page::did_request_alert(Utf16String const& message)
+void Page::did_request_alert(Utf16String const& message, String const& url)
 {
     m_pending_dialog = PendingDialog::Alert;
-    m_client->page_did_request_alert(message);
+    m_waits_for_own_dialog = true;
+    m_client->page_did_request_alert(message, url);
 
     if (!message.is_empty())
         m_pending_dialog_text = message;
@@ -1523,6 +1524,7 @@ void Page::alert_closed()
 bool Page::did_request_before_unload(HTML::CrossProcessId check_id, String const& source, HTML::EventLoop& event_loop)
 {
     m_pending_dialog = PendingDialog::BeforeUnload;
+    m_waits_for_own_dialog = true;
     m_client->page_did_request_before_unload(check_id, source);
 
     return spin_event_loop_until_dialog_closed<&Page::m_pending_before_unload_response>(*this, &event_loop);
@@ -1536,10 +1538,11 @@ void Page::before_unload_closed(bool accepted)
     }
 }
 
-bool Page::did_request_confirm(Utf16String const& message)
+bool Page::did_request_confirm(Utf16String const& message, String const& url)
 {
     m_pending_dialog = PendingDialog::Confirm;
-    m_client->page_did_request_confirm(message);
+    m_waits_for_own_dialog = true;
+    m_client->page_did_request_confirm(message, url);
 
     if (!message.is_empty())
         m_pending_dialog_text = message;
@@ -1555,10 +1558,11 @@ void Page::confirm_closed(bool accepted)
     }
 }
 
-Optional<Utf16String> Page::did_request_prompt(Utf16String const& message, Utf16String const& default_)
+Optional<Utf16String> Page::did_request_prompt(Utf16String const& message, Utf16String const& default_, String const& url)
 {
     m_pending_dialog = PendingDialog::Prompt;
-    m_client->page_did_request_prompt(message, default_);
+    m_waits_for_own_dialog = true;
+    m_client->page_did_request_prompt(message, default_, url);
 
     if (!message.is_empty())
         m_pending_dialog_text = message;
@@ -1602,6 +1606,11 @@ void Page::app_call_answered(u64 call_id, Optional<Utf16String> answer)
 // NB: A dialog blocks the whole tab, so every page of the tab holds the one a document of any of them opened.
 void Page::did_open_dialog_in_another_process(PendingDialog dialog, Utf16String const& message)
 {
+    // The other page's dialog may have opened or closed before the UI process heard of the one a document here waits for.
+    // Forgetting that one would drop its answer, and the document would wait forever.
+    if (m_waits_for_own_dialog)
+        return;
+
     if (dialog == PendingDialog::None) {
         on_pending_dialog_closed();
         return;
@@ -1649,6 +1658,7 @@ void Page::accept_dialog(GC::Ref<GC::Function<void()>> on_dialog_closed)
 
 void Page::on_pending_dialog_closed()
 {
+    m_waits_for_own_dialog = false;
     m_pending_dialog = PendingDialog::None;
     m_pending_dialog_text.clear();
 

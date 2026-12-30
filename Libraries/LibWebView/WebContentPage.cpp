@@ -5217,11 +5217,11 @@ void WebContentPage::did_get_debugger_source_positions(u64 request_id, Vector<De
     }
 }
 
-void WebContentPage::did_request_alert(Utf16String message)
+void WebContentPage::did_request_alert(Utf16String message, String url)
 {
-    view().show_dialog_in_turn({}, *this, [this, message = move(message)] {
+    view().show_dialog_in_turn({}, *this, [this, message = move(message), url = move(url)] {
         did_open_dialog(Web::PendingDialog::Alert, message);
-        view().did_open_user_prompt({});
+        view().did_open_user_prompt({}, url);
         if (view().on_request_alert)
             view().on_request_alert(message);
     });
@@ -5322,21 +5322,21 @@ void WebContentPage::did_request_before_unload(Web::HTML::CrossProcessId check_i
     close_prompt(true);
 }
 
-void WebContentPage::did_request_confirm(Utf16String message)
+void WebContentPage::did_request_confirm(Utf16String message, String url)
 {
-    view().show_dialog_in_turn({}, *this, [this, message = move(message)] {
+    view().show_dialog_in_turn({}, *this, [this, message = move(message), url = move(url)] {
         did_open_dialog(Web::PendingDialog::Confirm, message);
-        view().did_open_user_prompt({});
+        view().did_open_user_prompt({}, url);
         if (view().on_request_confirm)
             view().on_request_confirm(message);
     });
 }
 
-void WebContentPage::did_request_prompt(Utf16String message, Utf16String default_)
+void WebContentPage::did_request_prompt(Utf16String message, Utf16String default_, String url)
 {
-    view().show_dialog_in_turn({}, *this, [this, message = move(message), default_ = move(default_)] {
+    view().show_dialog_in_turn({}, *this, [this, message = move(message), default_ = move(default_), url = move(url)] {
         did_open_dialog(Web::PendingDialog::Prompt, message);
-        view().did_open_user_prompt({});
+        view().did_open_user_prompt({}, url);
         if (view().on_request_prompt)
             view().on_request_prompt(message, default_);
     });

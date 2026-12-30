@@ -192,4 +192,5 @@ pub extern "C" fn web_app_script_evaluate(
 #[unsafe(no_mangle)]
 pub extern "C" fn web_app_script_set_maximum_touch_points(count: i32) {
     set_maximum_touch_points(count);
+    libweb_rust::set_points_with_fingers(count > 0);
 }

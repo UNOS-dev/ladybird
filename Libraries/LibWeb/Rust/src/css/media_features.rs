@@ -57,6 +57,14 @@ fn length_from_integer(pixels: i32) -> ResolvedFeatureValue {
     ResolvedFeatureValue::Length(length)
 }
 
+/// Whether fingers are what the person points with, as on a phone.
+static POINTS_WITH_FINGERS: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// NB: The browser process says so before the process shows its first page.
+pub fn set_points_with_fingers(fingers: bool) {
+    POINTS_WITH_FINGERS.store(fingers, core::sync::atomic::Ordering::Relaxed);
+}
+
 /// The value of the media feature whose ID is `id` in `environment`.
 pub(super) fn query_media_feature(environment: &MediaFeatureEnvironment, id: usize) -> Option<ResolvedFeatureValue> {
     let high_or_standard = if environment.screen_shows_high_dynamic_range {
@@ -65,12 +73,18 @@ pub(super) fn query_media_feature(environment: &MediaFeatureEnvironment, id: usi
         keyword::STANDARD
     };
 
+    let (pointer, hover) = if POINTS_WITH_FINGERS.load(core::sync::atomic::Ordering::Relaxed) {
+        (keyword::COARSE, keyword::NONE)
+    } else {
+        (keyword::FINE, keyword::HOVER)
+    };
+
     // FIXME: Many of these should be dependent on the hardware
 
     // https://www.w3.org/TR/mediaqueries-5/#media-descriptor-table
     Some(match id {
-        media_feature_id::ANY_HOVER => ResolvedFeatureValue::Ident(keyword::HOVER),
-        media_feature_id::ANY_POINTER => ResolvedFeatureValue::Ident(keyword::FINE),
+        media_feature_id::ANY_HOVER => ResolvedFeatureValue::Ident(hover),
+        media_feature_id::ANY_POINTER => ResolvedFeatureValue::Ident(pointer),
         media_feature_id::ASPECT_RATIO => ResolvedFeatureValue::Ratio {
             numerator: f64::from(environment.inner_width),
             denominator: f64::from(environment.inner_height),
@@ -92,7 +106,7 @@ pub(super) fn query_media_feature(environment: &MediaFeatureEnvironment, id: usi
         media_feature_id::GRID => ResolvedFeatureValue::Integer(0),
         media_feature_id::HEIGHT => length_from_integer(environment.inner_height),
         media_feature_id::HORIZONTAL_VIEWPORT_SEGMENTS => ResolvedFeatureValue::Integer(1),
-        media_feature_id::HOVER => ResolvedFeatureValue::Ident(keyword::HOVER),
+        media_feature_id::HOVER => ResolvedFeatureValue::Ident(hover),
         media_feature_id::INVERTED_COLORS => ResolvedFeatureValue::Ident(keyword::NONE),
         media_feature_id::MONOCHROME => ResolvedFeatureValue::Integer(0),
         media_feature_id::NAV_CONTROLS => ResolvedFeatureValue::Ident(keyword::BACK),
@@ -105,7 +119,7 @@ pub(super) fn query_media_feature(environment: &MediaFeatureEnvironment, id: usi
         }
         media_feature_id::OVERFLOW_BLOCK => ResolvedFeatureValue::Ident(keyword::SCROLL),
         media_feature_id::OVERFLOW_INLINE => ResolvedFeatureValue::Ident(keyword::SCROLL),
-        media_feature_id::POINTER => ResolvedFeatureValue::Ident(keyword::FINE),
+        media_feature_id::POINTER => ResolvedFeatureValue::Ident(pointer),
         // https://github.com/w3c/csswg-drafts/issues/7213
         // An SVG used as an image answers with the used `color-scheme` of the element referencing
         // it rather than with the page's preference, and the same image can be referenced twice on

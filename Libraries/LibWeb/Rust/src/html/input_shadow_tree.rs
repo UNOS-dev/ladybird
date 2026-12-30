@@ -208,6 +208,11 @@ pub(crate) fn is_search_clear_button(input: NodeRef, node: NodeRef) -> bool {
     shadow_parts(input).and_then(|parts| part(&parts.search_clear_button)) == Some(node)
 }
 
+/// Whether `node` is the button that `input`, a file field, shows, which is its ::file-selector-button.
+pub(crate) fn is_file_selector_button(input: NodeRef, node: NodeRef) -> bool {
+    shadow_parts(input).and_then(|parts| part(&parts.file_button)) == Some(node)
+}
+
 fn set_part(member: &NodeMember, node: Option<NodeRef>) {
     member.set(node.map(NodeRef::pointer));
 }
@@ -1265,14 +1270,8 @@ fn create_file_input_shadow_tree(main_thread: &mut MainThread<'_>, input: NodeRe
     );
     set_part(&parts.file_label, Some(label));
 
-    hooks::input_step_with(
-        main_thread,
-        input,
-        InputStep::ListenForPickerIndicatorClick,
-        false,
-        button,
-    );
-
+    // NB: The button has no activation behavior, see button::has_activation_behavior. A click on it activates the input,
+    //     which opens the file picker once the page's listeners have not prevented that.
     update_file_input_shadow_tree(main_thread, input);
 
     append(main_thread, shadow_root, label);

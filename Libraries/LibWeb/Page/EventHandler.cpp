@@ -3423,6 +3423,13 @@ EventResult EventHandler::handle_pointer_event(Web::MouseEvent const& input, CSS
     bool is_touch = pointer.properties.pointer_type == PointerType::Touch;
     if (is_touch && previous_buttons == 0 && pointer.buttons == 0)
         return EventResult::Handled;
+    // INTEROP: No specification says how far a finger may move in a tap. This is what Blink allows.
+    static constexpr double MAX_TAP_MOVEMENT = 15;
+    if (pointer.touch_start_position.has_value()) {
+        auto moved = visual_viewport_position - *pointer.touch_start_position;
+        if (hypot(moved.x().to_double(), moved.y().to_double()) > MAX_TAP_MOVEMENT)
+            pointer.suppress_click = true;
+    }
 
     Layout::ForcedReadScope read { *document };
     document->update_layout(DOM::UpdateLayoutReason::EventHandlerHandleMouseMove);
@@ -3436,8 +3443,11 @@ EventResult EventHandler::handle_pointer_event(Web::MouseEvent const& input, CSS
     // FIXME: Route capture acquired in another navigable outside this local descendant chain, including capture
     //        held in another WebContent process, to its owning EventHandler.
     if (auto* container = as_if<HTML::NavigableContainer>(pointer.nested_target.ptr().ptr())) {
-        auto* child = as_if<HTML::LocalNavigable>(container->content_navigable().ptr());
-        if (child && (is_touch || child->event_handler().has_pointer_capture_in_subtree(properties->pointer_id))) {
+        auto content_navigable = container->content_navigable();
+        auto* child = as_if<HTML::LocalNavigable>(content_navigable.ptr());
+        // NB: A touch stays with content another process hosts too. That process knows alone whether a pen is captured.
+        bool belongs_to_content = child ? is_touch || child->event_handler().has_pointer_capture_in_subtree(properties->pointer_id) : is_touch && content_navigable;
+        if (belongs_to_content) {
             if (auto* container_layout = container->layout_node(read)) {
                 auto result = dispatch_event_to_nested_navigable(*container_layout, container, visual_viewport_position, remote_target, [&](EventHandler& handler, CSSPixelPoint position) {
                     return handler.handle_pointer_event(input, position, screen_position, remote_target);
@@ -3454,9 +3464,13 @@ EventResult EventHandler::handle_pointer_event(Web::MouseEvent const& input, CSS
                 pointer.nested_target = nullptr;
                 auto cleanup = input.clone_without_browser_data();
                 cleanup.type = Web::MouseEvent::Type::MouseCancel;
-                (void)dispatch_to_local_child(*child, [&](EventHandler& handler) {
-                    return handler.handle_pointer_event(cleanup, {}, screen_position, nullptr);
-                });
+                if (child) {
+                    (void)dispatch_to_local_child(*child, [&](EventHandler& handler) {
+                        return handler.handle_pointer_event(cleanup, {}, screen_position, nullptr);
+                    });
+                } else if (remote_target) {
+                    *remote_target = RemoteInputEventTarget { content_navigable->id(), {}, true };
+                }
                 pointer.active = false;
                 if (cancelled || (input.type == Web::MouseEvent::Type::MouseUp && pointer.buttons == 0))
                     m_additional_pointers.remove(properties->pointer_id);
@@ -3632,6 +3646,8 @@ EventResult EventHandler::handle_pointer_event(Web::MouseEvent const& input, CSS
     pointer.last_position = PointerEventPosition { coordinates, screen_position };
     if (name == UIEvents::EventNames::pointerdown) {
         pointer.down_target = target;
+        if (is_touch)
+            pointer.touch_start_position = visual_viewport_position;
         if (pointer.properties.pointer_type == PointerType::Touch && is<DOM::Element>(*target))
             pointer.pending_capture_target = as<DOM::Element>(*target);
         if (pointer.properties.pointer_type == PointerType::Touch) {

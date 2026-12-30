@@ -681,6 +681,10 @@ void EventLoop::process_input_events() const
                 }
                 auto mouse_event = event.event.get<Web::MouseEvent>().clone_without_browser_data();
                 mouse_event.position = page.css_to_device_point(remote_target->position);
+                if (remote_target->cancelled) {
+                    mouse_event.type = Web::MouseEvent::Type::MouseCancel;
+                    mouse_event.buttons = UIEvents::MouseButton::None;
+                }
                 page_client.forward_mouse_event_to_remote_navigable(event.page_id, remote_target->navigable_id, move(mouse_event));
                 continue;
             }

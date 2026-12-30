@@ -283,6 +283,17 @@ fn determine_if_a_command_is_valid_for_a_target(command: &ak::Utf16String, targe
     target.class_id() == NodeClassId::HTMLDialogElement && dialog::is_valid_command(command)
 }
 
+/// Whether `element`, a button element, has activation behavior. The button that a file field shows has none, so that a
+/// click on it activates the field.
+pub(crate) fn has_activation_behavior(_: &MainThread<'_>, element: NodeRef) -> bool {
+    let root = element.root();
+    let host = root.is_shadow_root().then(|| root.host()).flatten();
+    !host.is_some_and(|host| {
+        host.class_id() == NodeClassId::HTMLInputElement
+            && crate::html::input_shadow_tree::is_file_selector_button(host, element)
+    })
+}
+
 /// The activation behavior of button elements.
 /// https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element:activation-behaviour
 pub(crate) fn activation_behavior(main_thread: &mut MainThread<'_>, element: NodeRef, event: EventRef, _: bool) {

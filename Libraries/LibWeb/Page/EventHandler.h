@@ -64,6 +64,8 @@ struct AsyncScrollOperation {
 struct RemoteInputEventTarget {
     HTML::CrossProcessId navigable_id;
     CSSPixelPoint position;
+    // The contact ends there instead, as its frame shows no longer.
+    bool cancelled { false };
 };
 
 class WEB_API EventHandler {
@@ -252,6 +254,8 @@ private:
         bool prevent_mouse_event { false };
         // NB: A canceled touch event or a multi-touch gesture suppresses the click as well as the mouse events.
         bool suppress_click { false };
+        // Where a touch began. One that moves away from there is a drag or a scroll, which ends with no click.
+        Optional<CSSPixelPoint> touch_start_position;
         // NB: Touch delivery can continue after its PointerEvent stream has been suppressed.
         bool pointer_event_stream_suppressed { false };
         unsigned buttons { 0 };

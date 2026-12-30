@@ -414,6 +414,8 @@ void View::forward_callbacks_to_ui(bool is_tab)
     on_request_alert = forward_event<Messages::HubClient::ViewRequestAlert>(*this);
     on_request_confirm = forward_event<Messages::HubClient::ViewRequestConfirm>(*this);
     on_request_prompt = forward_event<Messages::HubClient::ViewRequestPrompt>(*this);
+    on_app_call = forward_event<Messages::HubClient::ViewAppCall>(*this);
+    on_evaluated_for_app = forward_event<Messages::HubClient::ViewEvaluatedForApp>(*this);
     on_request_set_prompt_text = forward_event<Messages::HubClient::ViewRequestSetPromptText>(*this);
     on_before_browser_initiated_navigation = forward_event<Messages::HubClient::ViewBeforeBrowserInitiatedNavigation>(*this);
     on_request_accept_dialog = forward_event<Messages::HubClient::ViewRequestAcceptDialog>(*this);

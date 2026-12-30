@@ -31,7 +31,7 @@ from Utils.webidl_parser import Interface
 EVENT_HANDLER_TYPES = {"EventHandlerNonNull", "OnErrorEventHandlerNonNull", "OnBeforeUnloadEventHandlerNonNull"}
 
 # The extended attributes that an event handler IDL attribute implemented in Rust can have.
-SUPPORTED_EXTENDED_ATTRIBUTES = {"Exposed", "LegacyLenientThis", "SecureContext"}
+SUPPORTED_EXTENDED_ATTRIBUTES = {"Exposed", "LegacyLenientThis", "SecureContext", "TouchScreen"}
 
 # The event handler event types that are not the name of their event handler IDL attribute without its "on" prefix.
 EVENT_TYPES = {

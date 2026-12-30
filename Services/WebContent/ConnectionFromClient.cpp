@@ -58,6 +58,7 @@
 #include <LibWeb/Fetch/Fetching/Fetching.h>
 #include <LibWeb/FileAPI/BlobURLStore.h>
 #include <LibWeb/Gamepad/GamepadRegistry.h>
+#include <LibWeb/HTML/AppScript.h>
 #include <LibWeb/HTML/AutoplaySettings.h>
 #include <LibWeb/HTML/BroadcastChannel.h>
 #include <LibWeb/HTML/BrowsingContext.h>
@@ -4085,6 +4086,48 @@ void ConnectionFromClient::confirm_closed(Web::PageId page_id, bool accepted)
 {
     if (auto page = this->page(page_id); page.has_value())
         page->page().confirm_closed(accepted);
+}
+
+void ConnectionFromClient::set_app_script(Web::PageId page_id, Optional<String> source)
+{
+    if (auto page = this->page(page_id); page.has_value())
+        page->page().set_app_script(move(source));
+}
+
+void ConnectionFromClient::app_call_answered(Web::PageId page_id, u64 call_id, Optional<Utf16String> answer)
+{
+    if (auto page = this->page(page_id); page.has_value())
+        page->page().app_call_answered(call_id, move(answer));
+}
+
+// NB: What the app sends runs as a task, so that it never interrupts a script that waits for the app or the user.
+void ConnectionFromClient::send_to_app_script(Web::PageId, Web::HTML::CrossProcessId document_id, Utf16String text)
+{
+    Web::HTML::queue_a_task(Web::HTML::Task::Source::Unspecified, Web::HTML::main_thread_event_loop(), nullptr, GC::create_function(GC::Heap::the(), GC::captures(document_id, move(text)), [](auto& document_id, auto& text) {
+        for (auto& navigable : Web::HTML::all_local_navigables()) {
+            if (auto document = navigable.active_document(); document && document->optional_id() == document_id)
+                return Web::HTML::deliver_to_app_script(*document, text);
+        }
+    }));
+}
+
+void ConnectionFromClient::evaluate_for_app(Web::PageId page_id, u64 request_id, String source)
+{
+    Web::HTML::queue_a_task(Web::HTML::Task::Source::Unspecified, Web::HTML::main_thread_event_loop(), nullptr, GC::create_function(GC::Heap::the(), GC::captures(make_weak_ptr<ConnectionFromClient>(), page_id, request_id, move(source)), [](auto& connection, auto& page_id, auto& request_id, auto& source) {
+        if (!connection)
+            return;
+        Optional<Utf16String> json;
+        if (auto page = connection->page(page_id); page.has_value() && page->page().has_local_traversable()) {
+            if (auto document = page->page().local_traversable()->active_document(); document)
+                json = Web::HTML::evaluate_for_app(*document, source);
+        }
+        connection->async_did_evaluate_for_app(page_id, request_id, move(json));
+    }));
+}
+
+void ConnectionFromClient::set_touch_points(i32 count)
+{
+    Web::HTML::set_maximum_touch_points(count);
 }
 
 void ConnectionFromClient::prompt_closed(Web::PageId page_id, Optional<Utf16String> response)

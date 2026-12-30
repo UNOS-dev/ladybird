@@ -2799,7 +2799,7 @@ fn collect_nodes_using_accessibility_attributes(
 
 /// The classic script of the source, which WebDriver BiDi creates with the default script fetch options and the API
 /// base URL of the environment settings, bypassing disabled scripting.
-fn create_script(vm: &Vm, source: Utf16String, environment_settings: &CppEnvironmentSettingsObject) -> CppCell {
+pub(crate) fn create_script(vm: &Vm, source: Utf16String, environment_settings: &CppEnvironmentSettingsObject) -> CppCell {
     create_a_classic_script(
         vm,
         Utf16String::default(),
@@ -2816,7 +2816,7 @@ fn create_script(vm: &Vm, source: Utf16String, environment_settings: &CppEnviron
 
 /// https://w3c.github.io/webdriver-bidi/#evaluate-function-body
 /// NB: Steps 1 to 3, which create the script that is evaluated.
-fn create_function_body_script(
+pub(crate) fn create_function_body_script(
     vm: &Vm,
     function_declaration: &[u8],
     environment_settings: &CppEnvironmentSettingsObject,

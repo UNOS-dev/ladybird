@@ -97,6 +97,7 @@ public:
     bool is_checking_if_unloading_is_canceled() const { return !m_pending_beforeunload_checks.is_empty(); }
     // Whether a document of the tab shows a dialog, which blocks the whole tab.
     bool has_open_dialog() const { return m_dialog_page != nullptr; }
+    WebContentPage const* dialog_page() const { return m_dialog_page; }
     void set_dialog_page(WebContentPage const*, Optional<Web::HTML::CrossProcessId> check_id = {});
     void definitely_close_top_level_traversable(bool prompt_to_unload);
     void request_close_preflight(Function<void(bool)>);

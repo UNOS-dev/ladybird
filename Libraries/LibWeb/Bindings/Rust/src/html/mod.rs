@@ -10,6 +10,7 @@
 //! ports and channels of web messaging, the broadcast channels, server-sent events, Web Storage and the text, audio
 //! and video tracks of media elements are here as well.
 
+pub(crate) mod app_script;
 pub(crate) mod canvas_path;
 pub(crate) mod color_stops;
 pub(crate) mod predefined_color_space;

@@ -2368,6 +2368,8 @@ void ViewImplementation::send_preferences_to_page(WebContentPage& page)
     m_page_translation->did_create_page(page);
     send_geolocation_emulated_position(page);
     page.async_set_has_picture_in_picture_support(Application::the().supports_picture_in_picture());
+    if (m_app_script.has_value())
+        page.async_set_app_script(m_app_script);
 }
 
 void ViewImplementation::notify_cookies_changed(HashTable<String> const& changed_domains, ReadonlySpan<HTTP::Cookie::Cookie> page_cookies, ReadonlySpan<HTTP::Cookie::Cookie> host_cookies)
@@ -3735,13 +3737,44 @@ void ViewImplementation::set_is_fullscreen(Web::ViewportIsFullscreen is_fullscre
     handle_resize();
 }
 
-// NB: Every page of the tab holds the dialog a document of one of them opened.
+// NB: Every page of the tab holds the dialog a document of one of them opened. Only that page gets the answer: the others
+//     may belong to other sites, and one of them may be waiting for a dialog of its own.
+RefPtr<WebContentPage> ViewImplementation::close_dialog()
+{
+    auto asking_page = move(m_dialog_page);
+    if (traversable().dialog_page() == asking_page.ptr())
+        traversable().set_dialog_page(nullptr);
+    traversable().for_each_hosting_page([&](WebContentPage& page) {
+        if (&page != asking_page.ptr() && !any_of(m_waiting_dialogs, [&](auto const& dialog) { return dialog.page.ptr() == &page; }))
+            page.async_did_open_dialog_in_another_process(Web::PendingDialog::None, Utf16View {});
+    });
+    if (asking_page && !asking_page->is_open())
+        return nullptr;
+    return asking_page;
+}
+
+void ViewImplementation::show_dialog_in_turn(Badge<WebContentPage>, WebContentPage& page, Function<void()> show)
+{
+    m_waiting_dialogs.append({ page, move(show) });
+    show_next_dialog();
+}
+
+// NB: A dialog whose page went away stays open until the user answers it, and the next one waits for that, as it would
+//     get the answer otherwise.
+void ViewImplementation::show_next_dialog()
+{
+    if (m_waiting_dialogs.is_empty() || m_dialog_page || traversable().has_open_dialog())
+        return;
+    auto dialog = m_waiting_dialogs.take_first();
+    m_dialog_page = dialog.page;
+    dialog.show();
+}
+
 void ViewImplementation::alert_closed()
 {
-    traversable().set_dialog_page(nullptr);
-    traversable().for_each_hosting_page([&](WebContentPage& page) {
-        page.async_alert_closed();
-    });
+    if (auto page = close_dialog())
+        page->async_alert_closed();
+    show_next_dialog();
 }
 
 void ViewImplementation::before_unload_closed(bool accepted)
@@ -3752,18 +3785,75 @@ void ViewImplementation::before_unload_closed(bool accepted)
 
 void ViewImplementation::confirm_closed(bool accepted)
 {
-    traversable().set_dialog_page(nullptr);
-    traversable().for_each_hosting_page([&](WebContentPage& page) {
-        page.async_confirm_closed(accepted);
-    });
+    if (auto page = close_dialog())
+        page->async_confirm_closed(accepted);
+    show_next_dialog();
 }
 
 void ViewImplementation::prompt_closed(Optional<Utf16String> const& response)
 {
-    traversable().set_dialog_page(nullptr);
+    if (auto page = close_dialog())
+        page->async_prompt_closed(response);
+    show_next_dialog();
+}
+
+void ViewImplementation::set_app_script(Optional<String> source)
+{
+    m_app_script = move(source);
     traversable().for_each_hosting_page([&](WebContentPage& page) {
-        page.async_prompt_closed(response);
+        page.async_set_app_script(m_app_script);
     });
+}
+
+void ViewImplementation::did_call_app(Badge<WebContentPage>, WebContentPage& page, u64 page_call_id, Web::HTML::CrossProcessId document_id, Utf16String const& text)
+{
+    auto document = page.hosted_document_with_id(document_id);
+    if (!document || !on_app_call) {
+        if (page_call_id != 0)
+            page.async_app_call_answered(page_call_id, {});
+        return;
+    }
+    u64 call_id = 0;
+    if (page_call_id != 0) {
+        call_id = m_next_app_call_id++;
+        m_app_calls.set(call_id, { page, page_call_id });
+    }
+    auto is_top_level = traversable().document_with_id(document_id) == document;
+    on_app_call(call_id, MUST(String::formatted("{}-{}", document_id.namespace_id, document_id.local_id)), document->origin().serialize(), is_top_level, text);
+}
+
+void ViewImplementation::answer_app_call(u64 call_id, Optional<Utf16String> answer)
+{
+    if (auto call = m_app_calls.take(call_id); call.has_value() && call->page->is_open())
+        call->page->async_app_call_answered(call->page_call_id, move(answer));
+}
+
+void ViewImplementation::send_to_app_script(String const& document, Utf16String text)
+{
+    auto parts = document.bytes_as_string_view().split_view('-');
+    if (parts.size() != 2)
+        return;
+    auto namespace_id = parts[0].to_number<u64>();
+    auto local_id = parts[1].to_number<u64>();
+    if (!namespace_id.has_value() || !local_id.has_value())
+        return;
+    Web::HTML::CrossProcessId document_id { *namespace_id, *local_id };
+    traversable().for_each_hosting_page([&](WebContentPage& page) {
+        if (page.hosted_document_with_id(document_id))
+            page.async_send_to_app_script(document_id, text);
+    });
+}
+
+void ViewImplementation::evaluate_for_app(u64 request_id, String source)
+{
+    m_app_evaluations.set(request_id, page());
+    page().async_evaluate_for_app(request_id, move(source));
+}
+
+void ViewImplementation::did_evaluate_for_app(Badge<WebContentPage>, u64 request_id, Optional<Utf16String> json)
+{
+    if (m_app_evaluations.remove(request_id) && on_evaluated_for_app)
+        on_evaluated_for_app(request_id, json);
 }
 
 Optional<ViewImplementation::AuthenticationRequestId> ViewImplementation::request_authentication(URL::URL const& url, NavigatesTopLevelTraversable navigates_top_level_traversable, Function<void(AuthenticationResult)> on_complete)
@@ -4937,6 +5027,23 @@ void ViewImplementation::display_page_changed(RefPtr<WebContentPage> previous_pa
 
 void ViewImplementation::did_lose_page(Badge<CanonicalTraversable>, WebContentPage& page, WebContentProcessLost process_lost)
 {
+    m_waiting_dialogs.remove_all_matching([&](auto const& dialog) { return dialog.page.ptr() == &page; });
+    m_app_calls.remove_all_matching([&](auto, auto const& call) { return call.page.ptr() == &page; });
+    // The user interface drops the dialogs of a tab whose own page went away.
+    if (m_dialog_page.ptr() == &page && page.displays_tab())
+        m_dialog_page = nullptr;
+    show_next_dialog();
+    Vector<u64> lost_evaluations;
+    for (auto const& [request_id, evaluating_page] : m_app_evaluations) {
+        if (evaluating_page.ptr() == &page)
+            lost_evaluations.append(request_id);
+    }
+    for (auto request_id : lost_evaluations) {
+        m_app_evaluations.remove(request_id);
+        if (on_evaluated_for_app)
+            on_evaluated_for_app(request_id, {});
+    }
+
     bool lost_active_input_host = process_lost == WebContentProcessLost::Yes && !m_webdriver_input_commands.is_empty()
         && m_webdriver_input_commands.first().command.name != "element_click"sv
         && m_pending_webdriver_commands.contains(m_webdriver_input_commands.first().command_id)

@@ -1402,6 +1402,11 @@ void Page::discard()
 
 void Page::close_pending_dialog_of_discarded_page()
 {
+    for (auto& call : m_app_calls) {
+        if (!call.value.has_value())
+            call.value = Optional<Utf16String> {};
+    }
+
     switch (m_pending_dialog) {
     case PendingDialog::None:
         break;
@@ -1567,6 +1572,31 @@ void Page::prompt_closed(Optional<Utf16String> response)
         m_pending_prompt_response = move(response);
         on_pending_dialog_closed();
     }
+}
+
+Optional<Utf16String> Page::ask_app(HTML::CrossProcessId document_id, Utf16String const& text)
+{
+    auto call_id = m_next_app_call_id++;
+    m_app_calls.set(call_id, {});
+    m_client->page_did_call_app(call_id, document_id, text);
+
+    {
+        auto pause_handle = Web::HTML::current_settings_object().responsible_event_loop().pause();
+        Web::Platform::EventLoopPlugin::the().spin_until(GC::create_function(GC::Heap::the(), GC::captures(*this, call_id), [](auto& page, auto& call_id) {
+            return page.m_app_calls.get(call_id)->has_value() || !page.client().is_connection_open();
+        }));
+    }
+    if (!m_client->is_connection_open()) {
+        dbgln("WebContent client disconnected during a call to the app. Exiting peacefully.");
+        exit(0);
+    }
+    return m_app_calls.take(call_id)->release_value();
+}
+
+void Page::app_call_answered(u64 call_id, Optional<Utf16String> answer)
+{
+    if (auto call = m_app_calls.find(call_id); call != m_app_calls.end())
+        call->value = move(answer);
 }
 
 // NB: A dialog blocks the whole tab, so every page of the tab holds the one a document of any of them opened.

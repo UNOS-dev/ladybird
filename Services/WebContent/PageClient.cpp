@@ -1819,6 +1819,11 @@ void PageClient::page_did_request_prompt(Utf16String const& message, Utf16String
         m_webdriver->page_did_open_dialog({});
 }
 
+void PageClient::page_did_call_app(u64 call_id, Web::HTML::CrossProcessId document_id, Utf16String const& text)
+{
+    client().async_did_call_app(m_id, call_id, document_id, text);
+}
+
 void PageClient::page_did_request_set_prompt_text(Utf16String const& text)
 {
     client().async_did_request_set_prompt_text(m_id, text);

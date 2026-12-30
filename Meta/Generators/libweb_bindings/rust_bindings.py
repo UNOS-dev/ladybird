@@ -172,6 +172,7 @@ SUPPORTED_INTERFACE_EXTENDED_ATTRIBUTES = {
     "LegacyOverrideBuiltIns",
     "LegacyUnenumerableNamedProperties",
     "NavigatorCompatibilityMode",
+    "TouchScreen",
     # NB: Script of another wrapper world gets a structured clone of an object of such an interface, or null if it
     #     cannot be cloned, never a wrapper of it, see write_rust_wrapper_in_realm().
     "NotSharedAcrossWorlds",

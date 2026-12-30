@@ -377,6 +377,32 @@ impl Handler for Rc<Service> {
         Ok(message.apply())
     }
 
+    fn cookies_get(&mut self, message: messages::CookiesGet) -> Result<messages::CookiesGetResponse, Misbehavior> {
+        Ok(message.apply())
+    }
+
+    fn cookies_set(&mut self, message: messages::CookiesSet) -> Result<messages::CookiesSetResponse, Misbehavior> {
+        Ok(message.apply())
+    }
+
+    fn cookies_any(&mut self, message: messages::CookiesAny) -> Result<messages::CookiesAnyResponse, Misbehavior> {
+        Ok(message.apply())
+    }
+
+    fn cookies_clear(
+        &mut self,
+        message: messages::CookiesClear,
+    ) -> Result<messages::CookiesClearResponse, Misbehavior> {
+        Ok(message.apply())
+    }
+
+    fn cookies_flush(
+        &mut self,
+        message: messages::CookiesFlush,
+    ) -> Result<messages::CookiesFlushResponse, Misbehavior> {
+        Ok(message.apply())
+    }
+
     fn view_needs_beforeunload_check(
         &mut self,
         message: messages::ViewNeedsBeforeunloadCheck,
@@ -524,6 +550,7 @@ impl Handler for Rc<Service> {
         set_shows_caret_hit_test_debug_overlay => SetShowsCaretHitTestDebugOverlay,
         set_shows_compositor_layers => SetShowsCompositorLayers,
         dump_cookies => DumpCookies,
+        set_touch_points => SetTouchPoints,
         crash_compositor_process => CrashCompositorProcess,
         launch_devtools_client => LaunchDevtoolsClient,
         reset_private_browsing_session => ResetPrivateBrowsingSession,
@@ -613,6 +640,10 @@ impl Handler for Rc<Service> {
         view_deny_fullscreen_window => ViewDenyFullscreenWindow,
         view_exit_pointer_lock => ViewExitPointerLock,
         view_did_capture_pointer => ViewDidCapturePointer,
+        view_set_app_script => ViewSetAppScript,
+        view_answer_app_call => ViewAnswerAppCall,
+        view_send_to_app_script => ViewSendToAppScript,
+        view_evaluate_for_app => ViewEvaluateForApp,
     }}
 
     view_commands! { find, push_state {

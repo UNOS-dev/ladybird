@@ -615,6 +615,20 @@ public:
     void confirm_closed(bool accepted);
     void prompt_closed(Optional<Utf16String> const& response);
 
+    // An app that embeds the view gives it a script, a function that every document of the view runs before its own
+    // scripts. It gets three functions: ask(text), which waits for the app's answer, tell(text), and listen(callback),
+    // which hears what the app sends to that document.
+    void set_app_script(Optional<String> source);
+    void answer_app_call(u64 call_id, Optional<Utf16String> answer);
+    void send_to_app_script(String const& document, Utf16String text);
+    void evaluate_for_app(u64 request_id, String source);
+    void did_call_app(Badge<WebContentPage>, WebContentPage&, u64 page_call_id, Web::HTML::CrossProcessId document_id, Utf16String const& text);
+    void did_evaluate_for_app(Badge<WebContentPage>, u64 request_id, Optional<Utf16String> json);
+
+    // Shows a dialog that a page opened, once no dialog of another page is open. A dialog's answer goes to its own page.
+    void show_dialog_in_turn(Badge<WebContentPage>, WebContentPage&, Function<void()> show);
+    void did_close_dialog(Badge<CanonicalTraversable>) { show_next_dialog(); }
+
     // Asks the user for the credentials that the server at the URL challenges a navigation in the view for. The UI
     // shows one request at a time. Returns nothing if there is no UI to ask with, and the steps do not run then.
     enum class NavigatesTopLevelTraversable : u8 {
@@ -787,6 +801,10 @@ public:
     Function<void(String const& source, Function<void(bool)> on_complete)> on_request_before_unload;
     Function<void(Utf16String const& message)> on_request_confirm;
     Function<void(Utf16String const& message, Utf16String const& default_)> on_request_prompt;
+    // The answer to a call other than 0 goes to answer_app_call(). The document names the asking document, and the
+    // origin is what the browser process knows of it, whatever the page says.
+    Function<void(u64 call_id, String const& document, String const& origin, bool is_top_level, Utf16String const& text)> on_app_call;
+    Function<void(u64 request_id, Optional<Utf16String> const& json)> on_evaluated_for_app;
     Function<void(Utf16String const& message)> on_request_set_prompt_text;
     Function<void(AuthenticationRequestId, URL::URL const&, NavigatesTopLevelTraversable)> on_request_authentication;
     Function<void(AuthenticationRequestId)> on_cancel_authentication_request;
@@ -1481,6 +1499,25 @@ protected:
     Optional<Utf16String> m_context_menu_misspelled_word;
     Vector<Utf16String> m_spelling_guesses;
     RefPtr<WebContentPage> m_spelling_context_menu_page;
+
+    void show_next_dialog();
+    RefPtr<WebContentPage> close_dialog();
+
+    struct AppCall {
+        NonnullRefPtr<WebContentPage> page;
+        u64 page_call_id { 0 };
+    };
+    Optional<String> m_app_script;
+    HashMap<u64, AppCall> m_app_calls;
+    HashMap<u64, NonnullRefPtr<WebContentPage>> m_app_evaluations;
+    u64 m_next_app_call_id { 1 };
+
+    struct WaitingDialog {
+        NonnullRefPtr<WebContentPage> page;
+        Function<void()> show;
+    };
+    Vector<WaitingDialog> m_waiting_dialogs;
+    RefPtr<WebContentPage> m_dialog_page;
 
     HashMap<GeolocationRequestKey, Core::GeolocationProvider::RequestId> m_geolocation_position_request_ids;
     HashMap<GeolocationRequestKey, Core::GeolocationProvider::WatchId> m_geolocation_watch_ids;

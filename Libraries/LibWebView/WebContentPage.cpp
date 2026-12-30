@@ -5219,10 +5219,12 @@ void WebContentPage::did_get_debugger_source_positions(u64 request_id, Vector<De
 
 void WebContentPage::did_request_alert(Utf16String message)
 {
-    did_open_dialog(Web::PendingDialog::Alert, message);
-    view().did_open_user_prompt({});
-    if (view().on_request_alert)
-        view().on_request_alert(message);
+    view().show_dialog_in_turn({}, *this, [this, message = move(message)] {
+        did_open_dialog(Web::PendingDialog::Alert, message);
+        view().did_open_user_prompt({});
+        if (view().on_request_alert)
+            view().on_request_alert(message);
+    });
 }
 
 static HashTable<String>& origins_with_before_unload_prompts_for_testing()
@@ -5322,18 +5324,32 @@ void WebContentPage::did_request_before_unload(Web::HTML::CrossProcessId check_i
 
 void WebContentPage::did_request_confirm(Utf16String message)
 {
-    did_open_dialog(Web::PendingDialog::Confirm, message);
-    view().did_open_user_prompt({});
-    if (view().on_request_confirm)
-        view().on_request_confirm(message);
+    view().show_dialog_in_turn({}, *this, [this, message = move(message)] {
+        did_open_dialog(Web::PendingDialog::Confirm, message);
+        view().did_open_user_prompt({});
+        if (view().on_request_confirm)
+            view().on_request_confirm(message);
+    });
 }
 
 void WebContentPage::did_request_prompt(Utf16String message, Utf16String default_)
 {
-    did_open_dialog(Web::PendingDialog::Prompt, message);
-    view().did_open_user_prompt({});
-    if (view().on_request_prompt)
-        view().on_request_prompt(message, default_);
+    view().show_dialog_in_turn({}, *this, [this, message = move(message), default_ = move(default_)] {
+        did_open_dialog(Web::PendingDialog::Prompt, message);
+        view().did_open_user_prompt({});
+        if (view().on_request_prompt)
+            view().on_request_prompt(message, default_);
+    });
+}
+
+void WebContentPage::did_call_app(u64 call_id, Web::HTML::CrossProcessId document_id, Utf16String text)
+{
+    view().did_call_app({}, *this, call_id, document_id, text);
+}
+
+void WebContentPage::did_evaluate_for_app(u64 request_id, Optional<Utf16String> json)
+{
+    view().did_evaluate_for_app({}, request_id, move(json));
 }
 
 void WebContentPage::did_change_favicon(Web::HTML::CrossProcessId document_id, Optional<URL::URL> icon_url, Optional<Gfx::ShareableBitmap> favicon, Web::HTML::FaviconChangeCause cause)

@@ -2002,6 +2002,8 @@ ErrorOr<NonnullRefPtr<WebContentClient>> Application::create_web_content_client(
 
     TRY(client->request_server_site_bindings().connect(session));
     client->async_set_site_compatibility_data(m_site_compatibility_data);
+    if (m_touch_points > 0)
+        client->async_set_touch_points(m_touch_points);
     // A process learns a site's permissions only when it shows that site and asks; at launch, just the defaults.
     client->async_set_permission_snapshot(client->session().permission_manager->snapshot_for({}));
 
@@ -4413,6 +4415,15 @@ void Application::set_shows_compositor_layers(bool shows)
     m_shows_compositor_layers = shows;
     ViewImplementation::for_each_view([](ViewImplementation& view) {
         view.update_ui_overlays();
+        return IterationDecision::Continue;
+    });
+}
+
+void Application::set_touch_points(i32 count)
+{
+    m_touch_points = clamp(count, 0, 32);
+    WebContentClient::for_each_client([&](auto& client) {
+        client.async_set_touch_points(m_touch_points);
         return IterationDecision::Continue;
     });
 }

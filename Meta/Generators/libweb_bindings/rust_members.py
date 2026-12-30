@@ -62,6 +62,7 @@ SUPPORTED_ATTRIBUTE_EXTENDED_ATTRIBUTES = {
     "LegacyUnforgeable",
     # NB: The member is exposed only in that navigator compatibility mode.
     "NavigatorCompatibilityMode",
+    "TouchScreen",
     "NeedsCallerRealm",
     "NewObject",
     "PutForwards",
@@ -90,6 +91,7 @@ SUPPORTED_OPERATION_EXTENDED_ATTRIBUTES = {
     "ImplementedIn",
     "LegacyUnforgeable",
     "NavigatorCompatibilityMode",
+    "TouchScreen",
     "NeedsCallerRealm",
     "NewObject",
     # NB: The implementation returns the JS value of the result, as it does for an attribute.
@@ -127,6 +129,8 @@ def member_exposure_condition(extended_attributes: dict) -> Optional[str]:
     mode = extended_attributes.get("NavigatorCompatibilityMode")
     if mode is not None:
         conditions.append(f"navigator_compatibility_mode_is(NavigatorCompatibilityMode::{mode})")
+    if "TouchScreen" in extended_attributes:
+        conditions.append("crate::html::navigator::device_has_touch_screen()")
     if not conditions:
         return None
     return " && ".join(conditions)

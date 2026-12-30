@@ -514,6 +514,8 @@ private:
     virtual void did_request_before_unload(Web::HTML::CrossProcessId check_id, String source) override;
     virtual void did_request_confirm(Utf16String message) override;
     virtual void did_request_prompt(Utf16String message, Utf16String default_) override;
+    virtual void did_call_app(u64 call_id, Web::HTML::CrossProcessId document_id, Utf16String text) override;
+    virtual void did_evaluate_for_app(u64 request_id, Optional<Utf16String> json) override;
     virtual void did_change_favicon(Web::HTML::CrossProcessId document_id, Optional<URL::URL> icon_url, Optional<Gfx::ShareableBitmap> favicon, Web::HTML::FaviconChangeCause cause) override;
     virtual void did_request_delete_all_cookies(u64 request_id, URL::URL url) override;
     Messages::WebContentClient::DidRequestNewWebViewResponse did_request_new_web_view(Web::HTML::ActivateTab activate_tab, Web::HTML::WebViewHints hints, Web::HTML::CrossProcessId current_navigable_id, Utf16String name, bool no_opener, Optional<URL::URL> current_document_base_url);

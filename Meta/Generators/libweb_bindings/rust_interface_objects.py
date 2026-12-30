@@ -125,6 +125,8 @@ class Writer:
         if "NavigatorCompatibilityMode" in extended_attributes:
             mode = extended_attributes["NavigatorCompatibilityMode"]
             conditions.append(f"navigator_compatibility_mode_is(NavigatorCompatibilityMode::{mode})")
+        if "TouchScreen" in extended_attributes:
+            conditions.append("crate::html::navigator::device_has_touch_screen()")
         if extended_attributes.get("Exposed") == "Window":
             conditions.append("realm_is_window(realm)")
         if "SecureContext" in extended_attributes:

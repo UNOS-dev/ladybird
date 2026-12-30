@@ -393,6 +393,12 @@ public:
     Optional<Utf16String> did_request_prompt(Utf16String const& message, Utf16String const& default_);
     void prompt_closed(Optional<Utf16String> response);
 
+    // See HTML/AppScript.h.
+    Optional<String> const& app_script() const { return m_app_script; }
+    void set_app_script(Optional<String> source) { m_app_script = move(source); }
+    Optional<Utf16String> ask_app(HTML::CrossProcessId document_id, Utf16String const& text);
+    void app_call_answered(u64 call_id, Optional<Utf16String> answer);
+
     using PendingDialog = Web::PendingDialog;
     void did_open_dialog_in_another_process(PendingDialog, Utf16String const& message);
     bool has_pending_dialog() const { return m_pending_dialog != PendingDialog::None; }
@@ -797,6 +803,11 @@ private:
     Optional<bool> m_pending_before_unload_response;
     Optional<bool> m_pending_confirm_response;
     Optional<Optional<Utf16String>> m_pending_prompt_response;
+
+    Optional<String> m_app_script;
+    // The calls to the app that a script waits for, with the answers that came already.
+    HashMap<u64, Optional<Optional<Utf16String>>> m_app_calls;
+    u64 m_next_app_call_id { 1 };
     GC::Ptr<GC::Function<void()>> m_on_pending_dialog_closed;
 
     // The checks if unloading is canceled that are still running. They wait on tasks and dialogs that may never come
@@ -1077,6 +1088,7 @@ public:
     virtual void page_did_request_before_unload(HTML::CrossProcessId, String const&) { }
     virtual void page_did_request_confirm(Utf16String const&) { }
     virtual void page_did_request_prompt(Utf16String const&, Utf16String const&) { }
+    virtual void page_did_call_app([[maybe_unused]] u64 call_id, HTML::CrossProcessId, Utf16String const&) { }
     virtual void page_did_request_set_prompt_text(Utf16String const&) { }
     virtual void page_did_request_accept_dialog() { }
     virtual void page_did_request_dismiss_dialog() { }

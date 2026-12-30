@@ -149,6 +149,8 @@ endpoint WebContentClient routed by Web::PageId page_id
     did_request_before_unload(Web::PageId page_id, Web::HTML::CrossProcessId check_id, String source) =|
     did_request_confirm(Web::PageId page_id, Utf16String message) =|
     did_request_prompt(Web::PageId page_id, Utf16String message, Utf16String default_) =|
+    did_call_app(Web::PageId page_id, u64 call_id, Web::HTML::CrossProcessId document_id, Utf16String text) =|
+    did_evaluate_for_app(Web::PageId page_id, u64 request_id, Optional<Utf16String> json) =|
     did_request_set_prompt_text(Web::PageId page_id, Utf16String message) =|
     did_request_accept_dialog(Web::PageId page_id) =|
     did_request_dismiss_dialog(Web::PageId page_id) =|

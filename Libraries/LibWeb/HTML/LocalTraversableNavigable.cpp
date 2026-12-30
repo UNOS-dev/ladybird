@@ -11,6 +11,7 @@
 #include <LibGC/RootVector.h>
 #include <LibWeb/DOM/Document.h>
 #include <LibWeb/Geolocation/GeolocationCoordinates.h>
+#include <LibWeb/HTML/AppScript.h>
 #include <LibWeb/HTML/BrowsingContext.h>
 #include <LibWeb/HTML/DocumentState.h>
 #include <LibWeb/HTML/History.h>
@@ -128,6 +129,7 @@ GC::Ref<LocalTraversableNavigable> LocalTraversableNavigable::create_for_new_web
     //         the traversable is named by its window handle.
     if (WebDriver::BiDi::is_active())
         WebDriver::BiDi::document_is_ready_for_scripts(*traversable->active_document());
+    run_app_script(*traversable->active_document());
 
     return traversable;
 }

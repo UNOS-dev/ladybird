@@ -645,8 +645,20 @@ impl Navigator {
 
 /// The maximum number of simultaneous touch contacts that the device supports.
 pub(crate) fn maximum_touch_points() -> i32 {
-    // FIXME: Implement this for touch-capable devices.
-    0
+    MAXIMUM_TOUCH_POINTS.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+static MAXIMUM_TOUCH_POINTS: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+
+/// NB: The browser process says so before the process shows its first page. A document that exists already keeps the
+///     event handler attributes of [TouchScreen] that it has.
+pub(crate) fn set_maximum_touch_points(count: i32) {
+    MAXIMUM_TOUCH_POINTS.store(count, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the device has a touch screen, which the [TouchScreen] members are defined for.
+pub(crate) fn device_has_touch_screen() -> bool {
+    maximum_touch_points() > 0
 }
 
 /// Makes the two strings that a script reads to tell engines apart, and that no navigator attribute covers, follow the

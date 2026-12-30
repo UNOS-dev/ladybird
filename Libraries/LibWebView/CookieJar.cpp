@@ -592,6 +592,14 @@ bool CookieJar::delete_cookie(CookieStorageKey const& key)
     return true;
 }
 
+bool CookieJar::flush()
+{
+    if (!m_persisted_storage.has_value())
+        return false;
+    m_persisted_storage->synchronization_timer->on_timeout();
+    return true;
+}
+
 void CookieJar::dump_cookies()
 {
     StringBuilder builder;

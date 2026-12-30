@@ -195,7 +195,7 @@ pub unsafe extern "C" fn web_html_run_a_classic_script_for_string_result(
 
 /// The JSON of the value, as JSON.stringify() gives it, run with the settings object of the script. A value that has no
 /// JSON, such as undefined, or whose serialization throws, is null.
-fn json_of_result(vm: &Vm, settings: &CppEnvironmentSettingsObject, value: Value) -> ak::Utf16String {
+pub(crate) fn json_of_result(vm: &Vm, settings: &CppEnvironmentSettingsObject, value: Value) -> ak::Utf16String {
     prepare_to_run_script(vm, settings);
     let json = JSONObject::stringify_impl(vm, value, Value::UNDEFINED, Value::UNDEFINED);
     clean_up_after_running_script(vm, settings);

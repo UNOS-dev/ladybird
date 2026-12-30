@@ -560,6 +560,8 @@ public:
 
     bool devtools_enabled() const { return m_devtools; }
     void dump_cookies() const;
+    // How many fingers the device's touch screen feels at once, or 0 if it has none, which pages may ask.
+    void set_touch_points(i32);
     void crash_compositor_process();
     bool has_compositor_process() const { return m_compositor_client; }
 
@@ -832,6 +834,7 @@ private:
     RefPtr<FontService> m_font_service;
     OwnPtr<FontServiceHost> m_font_service_host;
     JsonValue m_site_compatibility_data;
+    i32 m_touch_points { 0 };
     Optional<Core::AnonymousBuffer> m_content_blocker_list_buffer;
     RefPtr<Core::Timer> m_content_blocker_list_update_timer;
     ByteString m_instance_data_directory;

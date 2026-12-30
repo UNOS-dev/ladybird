@@ -11,4 +11,9 @@ partial interface mixin GlobalEventHandlers {
     attribute EventHandler onpointerleave;
     attribute EventHandler ongotpointercapture;
     attribute EventHandler onlostpointercapture;
+    // https://w3c.github.io/touch-events/#extensions-to-the-globaleventhandlers-mixin
+    [TouchScreen] attribute EventHandler ontouchstart;
+    [TouchScreen] attribute EventHandler ontouchend;
+    [TouchScreen] attribute EventHandler ontouchmove;
+    [TouchScreen] attribute EventHandler ontouchcancel;
 };

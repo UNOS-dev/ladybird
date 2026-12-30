@@ -337,6 +337,11 @@ private:
     virtual void before_unload_closed(Web::PageId page_id, bool accepted) override;
     virtual void confirm_closed(Web::PageId page_id, bool accepted) override;
     virtual void prompt_closed(Web::PageId page_id, Optional<Utf16String> response) override;
+    virtual void set_app_script(Web::PageId page_id, Optional<String> source) override;
+    virtual void app_call_answered(Web::PageId page_id, u64 call_id, Optional<Utf16String> answer) override;
+    virtual void send_to_app_script(Web::PageId page_id, Web::HTML::CrossProcessId document_id, Utf16String text) override;
+    virtual void evaluate_for_app(Web::PageId page_id, u64 request_id, String source) override;
+    virtual void set_touch_points(i32 count) override;
     virtual void color_picker_update(Web::PageId page_id, Optional<Color> picked_color, Web::HTML::ColorPickerUpdateState state) override;
     virtual void date_picker_closed(Web::PageId page_id, Optional<Utf16String> picked_value) override;
     virtual void file_picker_closed(Web::PageId page_id, Vector<Web::HTML::SelectedFile> selected_files) override;

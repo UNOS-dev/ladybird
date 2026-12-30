@@ -12,13 +12,16 @@
 #include <Hub/Proxies.h>
 #include <LibCore/Environment.h>
 #include <LibCore/EventLoop.h>
+#include <LibHTTP/Cookie/ParsedCookie.h>
 #include <LibHTTP/HeaderList.h>
 #include <LibIPC/Decoder.h>
 #include <LibIPC/Encoder.h>
 #include <LibRequests/Request.h>
 #include <LibRequests/RequestClient.h>
+#include <LibURL/Parser.h>
 #include <LibWebCommon/Loader/UserAgent.h>
 #include <LibWebView/BrowsingSession.h>
+#include <LibWebView/CookieJar.h>
 #include <LibWebView/CrashReportStore.h>
 #include <LibWebView/DefaultBrowser.h>
 #include <LibWebView/ExtensionActions.h>
@@ -371,6 +374,59 @@ void hub_process_snapshots(void* reply)
 bool hub_terminate_process(u64 child_id)
 {
     return WebView::end_process(Application::process_manager(), child_id);
+}
+
+static WebView::CookieJar* cookies_of_app()
+{
+    return WebView::Application::default_session().cookie_jar.ptr();
+}
+
+void hub_cookies_get(Arguments::CookiesGet& arguments, void* reply)
+{
+    auto url = URL::Parser::basic_parse(arguments.url);
+    auto* jar = cookies_of_app();
+    if (!url.has_value() || !jar)
+        return respond(reply, Optional<String> {});
+    // NB: The app sees the cookies that a request of its own would send, those hidden from scripts included.
+    return respond(reply, Optional<String> { jar->get_cookie(*url, HTTP::Cookie::Source::Http, {}, HTTP::Cookie::SameSiteContext::same_site()) });
+}
+
+bool hub_cookies_set(Arguments::CookiesSet& arguments)
+{
+    auto url = URL::Parser::basic_parse(arguments.url);
+    auto* jar = cookies_of_app();
+    if (!url.has_value() || !jar)
+        return false;
+    auto cookie = HTTP::Cookie::parse_cookie(*url, arguments.cookie);
+    return cookie.has_value() && jar->set_cookie_and_return_it(*url, *cookie, HTTP::Cookie::Source::Http, {}, HTTP::Cookie::SameSiteContext::same_site()).has_value();
+}
+
+bool hub_cookies_any()
+{
+    auto* jar = cookies_of_app();
+    return jar && !jar->get_all_cookies().is_empty();
+}
+
+bool hub_cookies_clear(bool only_session_cookies)
+{
+    auto* jar = cookies_of_app();
+    if (!jar)
+        return false;
+    bool removed = false;
+    for (auto& cookie : jar->get_all_cookies()) {
+        if (only_session_cookies && cookie.persistent)
+            continue;
+        cookie.expiry_time = UnixDateTime::earliest();
+        jar->update_cookie(move(cookie));
+        removed = true;
+    }
+    return removed;
+}
+
+bool hub_cookies_flush()
+{
+    auto* jar = cookies_of_app();
+    return jar && jar->flush();
 }
 
 bool hub_view_needs_beforeunload_check(View const* view)

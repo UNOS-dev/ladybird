@@ -352,6 +352,11 @@ endpoint WebContentServer routed by Web::PageId page_id
     before_unload_closed(Web::PageId page_id, bool accepted) =|
     confirm_closed(Web::PageId page_id, bool accepted) =|
     prompt_closed(Web::PageId page_id, Optional<Utf16String> response) =|
+    set_app_script(Web::PageId page_id, Optional<String> source) =|
+    app_call_answered(Web::PageId page_id, u64 call_id, Optional<Utf16String> answer) =|
+    send_to_app_script(Web::PageId page_id, Web::HTML::CrossProcessId document_id, Utf16String text) =|
+    evaluate_for_app(Web::PageId page_id, u64 request_id, String source) =|
+    set_touch_points(i32 count) =|
     color_picker_update(Web::PageId page_id, Optional<Color> picked_color, Web::HTML::ColorPickerUpdateState state) =|
     date_picker_closed(Web::PageId page_id, Optional<Utf16String> picked_value) =|
     file_picker_closed(Web::PageId page_id, Vector<Web::HTML::SelectedFile> selected_files) =|

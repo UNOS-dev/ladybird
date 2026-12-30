@@ -3239,6 +3239,8 @@ void CanonicalTraversable::set_dialog_page(WebContentPage const* page, Optional<
 bool CanonicalTraversable::answer_beforeunload_prompt(Web::HTML::CrossProcessId check_id, bool accepted)
 {
     set_dialog_page(nullptr);
+    if (auto view = this->view(); view.has_value())
+        view->did_close_dialog({});
     auto check = m_pending_beforeunload_checks.find(check_id);
     if (check == m_pending_beforeunload_checks.end() || !check->value.is_for_close())
         return accepted;

@@ -77,6 +77,9 @@ struct Freshness {
     frame_is_up_to_date: bool,
 }
 
+// How long a frame stays on screen before a late one may replace it.
+const LONGEST_STILL_TIME_WHILE_LATE: Duration = Duration::from_milliseconds(80);
+
 struct State {
     time_reader: MediaTimeReader,
     input: Option<Arc<dyn VideoProducer>>,
@@ -85,6 +88,7 @@ struct State {
     has_updated_since_ticking_began: bool,
     next_frame: Option<Arc<VideoFrame>>,
     current_frame: Option<Arc<VideoFrame>>,
+    last_presented_time: Option<MonotonicTime>,
     cached_frames_are_discontinuous: bool,
     seek_resolution_is_pending_frame_at_target: bool,
     frame_counts: DisplayingVideoSinkFrameCounts,
@@ -124,6 +128,7 @@ impl DisplayingVideoSink {
             has_updated_since_ticking_began: false,
             next_frame: None,
             current_frame: None,
+            last_presented_time: None,
             cached_frames_are_discontinuous: false,
             seek_resolution_is_pending_frame_at_target: false,
             frame_counts: DisplayingVideoSinkFrameCounts::default(),
@@ -553,7 +558,12 @@ impl State {
                         self.cached_frames_are_discontinuous = true;
                         continue;
                     }
-                    if last_status != PipelineStatus::HaveData {
+                    // While the decoder catches up, every frame it returns may be late. Show some of them, or the
+                    // video stands still until it has.
+                    let stood_still_for_long = self
+                        .last_presented_time
+                        .is_some_and(|presented| now - presented >= LONGEST_STILL_TIME_WHILE_LATE);
+                    if last_status != PipelineStatus::HaveData && !stood_still_for_long {
                         break;
                     }
                 }
@@ -562,6 +572,7 @@ impl State {
             self.next_frame = None;
             last_passed_timestamp = Some(next_frame.timestamp());
             self.current_frame = Some(next_frame);
+            self.last_presented_time = Some(now);
             self.cached_frames_are_discontinuous = false;
             new_frame_available = true;
             if self.seek_resolution_is_pending_frame_at_target {

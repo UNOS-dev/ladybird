@@ -434,6 +434,40 @@ fn seek_past_the_cached_frames_waits_for_the_frame_at_the_target() {
 }
 
 #[test]
+fn late_frames_are_shown_once_the_video_stood_still_for_long() {
+    let clock = MonotonicMediaClock::try_create().unwrap();
+    clock.seek(Duration::from_milliseconds(1000));
+
+    let sink = DisplayingVideoSink::try_create(clock.time_reader()).unwrap();
+    let producer = ScriptedVideoProducer::create();
+    sink.connect_input(&as_input(&producer)).unwrap();
+    sink.set_ticking(true);
+
+    let append_frame = |timestamp| {
+        producer.append_frame(create_test_frame(
+            Duration::from_milliseconds(timestamp),
+            Duration::from_milliseconds(40),
+        ));
+    };
+    let now = MonotonicTime::now();
+    append_frame(1000);
+    assert!(sink.update(now).new_frame_available);
+
+    // The decoder is behind the clock, and stays behind it.
+    clock.seek(Duration::from_milliseconds(1500));
+    append_frame(1040);
+    assert!(!sink.update(now + Duration::from_milliseconds(40)).new_frame_available);
+    assert!(sink.update(now + Duration::from_milliseconds(120)).new_frame_available);
+    assert_eq!(
+        sink.current_frame().unwrap().timestamp(),
+        Duration::from_milliseconds(1040)
+    );
+    append_frame(1080);
+    assert!(!sink.update(now + Duration::from_milliseconds(160)).new_frame_available);
+    assert_eq!(sink.take_frame_counts().dropped, 0);
+}
+
+#[test]
 fn frames_passed_while_waiting_on_a_late_frame_are_counted_as_dropped() {
     let clock = MonotonicMediaClock::try_create().unwrap();
     clock.seek(Duration::from_milliseconds(1000));

@@ -33,6 +33,15 @@ libraries too. It works for ARM64 and x86-64 Linux.
   [PlaybackStreamUnos.cpp](Services/AudioServer/PlaybackStreamUnos.cpp). Not there yet: the microphone, and choosing
   between speakers.
 
+- **Pages inside another app.** A program that shows pages in its own window can read and set cookies, run a script of
+  its own before each page's, and answer that script's calls. A page can also ask how many fingers the screen takes.
+  With `--only-user-of-profile`, IndexedDB and service workers stay on disk although WebDriver drives the browser. The
+  code is in [AppScript.cpp](Libraries/LibWeb/HTML/AppScript.cpp) and
+  [app_script.rs](Libraries/LibWeb/Bindings/Rust/src/html/app_script.rs).
+- **Questions of several pages at once.** A page that waited for the answer to its own question forgot it when another
+  page's question closed, and then waited forever. The window is also told which document asks.
+- **File fields.** A click on the text beside the button opens the file picker, as in other browsers.
+
 ## Where the Rust work stands
 
 Sizes of source files in MB, without tests, measured on December 25, 2026:

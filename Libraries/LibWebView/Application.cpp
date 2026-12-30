@@ -558,6 +558,7 @@ void BrowserArguments::add_options(Core::ArgsParser& args_parser)
     args_parser.add_option(webdriver_browser_endpoint, "Path to WebDriver IPC for the browser", "webdriver-browser-path", 0, "path", Core::ArgsParser::OptionHideMode::CommandLineAndMarkdown);
 #endif
     args_parser.add_option(is_only_user_of_profile, "Keep everything a page stores, although WebDriver drives the browser, as no other browser uses its profile", "only-user-of-profile", 0, Core::ArgsParser::OptionHideMode::CommandLineAndMarkdown);
+    args_parser.add_option(is_driven_for_a_person, "WebDriver passes on what a person does in a window of another program, so pages are not told of automation", "driven-for-a-person", 0, Core::ArgsParser::OptionHideMode::CommandLineAndMarkdown);
     args_parser.add_option(enable_test_mode, "Enable test mode", "test-mode");
     args_parser.add_option(log_all_js_exceptions, "Log all JavaScript exceptions", "log-all-js-exceptions");
     args_parser.add_option(disable_http_memory_cache, "Disable HTTP memory cache", "disable-http-memory-cache");
@@ -769,6 +770,7 @@ ErrorOr<void> BrowserArguments::build_options(BrowserOptions& browser_options, R
         .is_test_mode = enable_test_mode ? IsTestMode::Yes : IsTestMode::No,
         .log_all_js_exceptions = log_all_js_exceptions ? LogAllJSExceptions::Yes : LogAllJSExceptions::No,
         .enable_http_memory_cache = disable_http_memory_cache ? EnableMemoryHTTPCache::No : EnableMemoryHTTPCache::Yes,
+        .driven_for_a_person = is_driven_for_a_person ? DrivenForAPerson::Yes : DrivenForAPerson::No,
         .expose_experimental_interfaces = expose_experimental_interfaces ? ExposeExperimentalInterfaces::Yes : ExposeExperimentalInterfaces::No,
         .expose_internals_object = expose_internals_object ? ExposeInternalsObject::Yes : ExposeInternalsObject::No,
         .force_cpu_painting = force_cpu_painting ? ForceCPUPainting::Yes : ForceCPUPainting::No,

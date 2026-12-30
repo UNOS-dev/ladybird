@@ -45,6 +45,9 @@ libraries too. It works for ARM64 and x86-64 Linux.
 - **Clicks on busy pages.** A page can queue seconds of work at once, and clicks, scrolling and drawing waited behind all
   of it. A click or key now goes first. Drawing gets up to half of the time while input or a new window size waits for
   it, and a fifth otherwise.
+- **No robot where a person browses.** A window that another program shows drives its pages through WebDriver, and
+  `navigator.webdriver` told every website that a robot was in control. `--driven-for-a-person` says that a person is.
+  Without it, pages hear of WebDriver as before.
 - **Touch.** A finger that began in a frame of another site stays with that frame until it lifts, so taps there work. A
   finger that moves away from where it began is a drag or a scroll, and no longer clicks what was under it.
 

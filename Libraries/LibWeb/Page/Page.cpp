@@ -83,6 +83,8 @@ void web_webgl_restore_contexts_of_this_thread();
 
 namespace Web {
 
+bool Page::s_is_driven_for_a_person = false;
+
 GC_DEFINE_ALLOCATOR(Page);
 
 GC::Ref<Page> Page::create(GC::Ref<PageClient> page_client)

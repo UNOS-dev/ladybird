@@ -346,6 +346,11 @@ public:
     bool is_webdriver_active() const { return m_is_webdriver_active; }
     void set_is_webdriver_active(bool b) { m_is_webdriver_active = b; }
 
+    // Whether WebDriver only passes on what a person does in a window that another program shows. Pages then hear of no
+    // automation, as there is none.
+    static bool is_driven_for_a_person() { return s_is_driven_for_a_person; }
+    static void set_driven_for_a_person(bool b) { s_is_driven_for_a_person = b; }
+
     bool is_in_tooltip_area() const { return m_is_in_tooltip_area; }
     void set_is_in_tooltip_area(bool b) { m_is_in_tooltip_area = b; }
 
@@ -787,6 +792,7 @@ private:
     // https://w3c.github.io/webdriver/#dfn-webdriver-active-flag
     // The webdriver-active flag is set to true when the user agent is under remote control. It is initially false.
     bool m_is_webdriver_active { false };
+    static bool s_is_driven_for_a_person;
 
     bool m_is_in_tooltip_area { false };
 

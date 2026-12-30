@@ -240,7 +240,7 @@ bool web_bindings_window_pdf_viewer_supported(HTML::Window* window)
 
 bool web_bindings_window_is_webdriver_active(HTML::Window* window)
 {
-    return window->page().is_webdriver_active();
+    return window->page().is_webdriver_active() && !Page::is_driven_for_a_person();
 }
 
 MediaCapture::MediaDevices* web_bindings_window_media_devices(HTML::Window* window)

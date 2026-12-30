@@ -43,6 +43,7 @@ struct WEBVIEW_API BrowserArguments {
     Optional<StringView> profile_output;
     Optional<StringView> webdriver_browser_endpoint;
     bool is_only_user_of_profile { false };
+    bool is_driven_for_a_person { false };
     Optional<StringView> user_agent_preset;
     Optional<StringView> dns_server_address;
     Optional<StringView> default_time_zone;

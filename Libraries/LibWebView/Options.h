@@ -169,6 +169,11 @@ enum class EnableMemoryHTTPCache {
     Yes,
 };
 
+enum class DrivenForAPerson {
+    No,
+    Yes,
+};
+
 enum class ExposeExperimentalInterfaces {
     No,
     Yes,
@@ -210,6 +215,7 @@ struct WebContentOptions {
     IsTestMode is_test_mode { IsTestMode::No };
     LogAllJSExceptions log_all_js_exceptions { LogAllJSExceptions::No };
     EnableMemoryHTTPCache enable_http_memory_cache { EnableMemoryHTTPCache::No };
+    DrivenForAPerson driven_for_a_person { DrivenForAPerson::No };
     ExposeExperimentalInterfaces expose_experimental_interfaces { ExposeExperimentalInterfaces::No };
     ExposeInternalsObject expose_internals_object { ExposeInternalsObject::No };
     ForceCPUPainting force_cpu_painting { ForceCPUPainting::No };

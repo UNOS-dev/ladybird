@@ -13,14 +13,17 @@ use core::ptr::NonNull;
 use ak::Utf16String;
 use libjs_rust::api::{Gc, Realm, Trace, Vm};
 
+use crate::bindings::cpp_cell::CppCell;
 use crate::bindings::event_target::{CppEventTarget, GetTheParent};
 use crate::bindings::interface::{Ref, Wrappable, allocate};
 use crate::bindings::world::{self, BrandedCallContext};
 use crate::bindings::{Exception, WebIdlResult};
+use crate::css::screen::screen_is_upright;
+use crate::html::navigator::device_has_touch_screen;
 
 /// The enumeration OrientationType of CSS/ScreenOrientation.idl.
 #[derive(Clone, Copy, Eq, PartialEq)]
-#[expect(dead_code, reason = "the type attribute is a stub that reports one orientation")]
+#[expect(dead_code, reason = "the type attribute only tells upright from wide")]
 pub(crate) enum OrientationType {
     PortraitPrimary,
     PortraitSecondary,
@@ -46,6 +49,7 @@ pub(crate) enum OrientationLockType {
 pub(crate) struct ScreenOrientation {
     event_target: CppEventTarget,
     realm: Gc<Realm>,
+    window: CppCell,
 }
 
 impl Wrappable for ScreenOrientation {
@@ -65,10 +69,11 @@ impl GetTheParent for ScreenOrientation {
 }
 
 impl ScreenOrientation {
-    pub(crate) fn create(vm: &Vm, realm: Gc<Realm>) -> Ref<Self> {
+    pub(crate) fn create(vm: &Vm, realm: Gc<Realm>, window: CppCell) -> Ref<Self> {
         let object = allocate(vm, |_| ScreenOrientation {
             event_target: CppEventTarget::new(),
             realm,
+            window,
         });
         object.event_target.set_owner(object);
         object
@@ -94,13 +99,22 @@ impl ScreenOrientation {
 
     // https://w3c.github.io/screen-orientation/#type-attribute
     pub(crate) fn r#type(&self, _: &BrandedCallContext<'_>) -> WebIdlResult<OrientationType> {
-        // FIXME: Implement this.
-        Ok(OrientationType::LandscapePrimary)
+        // FIXME: Tell the secondary orientations from the primary ones, and fire the change event. The shape of the screen
+        //        is all that we know of it.
+        Ok(if screen_is_upright(&self.window) {
+            OrientationType::PortraitPrimary
+        } else {
+            OrientationType::LandscapePrimary
+        })
     }
 
     // https://w3c.github.io/screen-orientation/#angle-attribute
     pub(crate) fn angle(&self, _: &BrandedCallContext<'_>) -> WebIdlResult<u16> {
-        // FIXME: Implement this.
-        Ok(0)
+        // NB: We take a screen for fingers to be a phone's, which is upright by nature, and any other to be wide.
+        Ok(if device_has_touch_screen() != screen_is_upright(&self.window) {
+            90
+        } else {
+            0
+        })
     }
 }

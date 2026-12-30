@@ -23,6 +23,7 @@ use crate::bindings::global_object::CppWorkerGlobalScope;
 use crate::bindings::interface::{Ref, Wrappable, allocate};
 use crate::bindings::world::BrandedCallContext;
 use crate::html::navigator_mixins;
+use crate::html::navigator_ua_data::NavigatorUAData;
 use crate::media_capabilities_api::media_capabilities::{self, MediaCapabilities};
 use crate::permissions_api::permissions::Permissions;
 use crate::service_worker::service_worker_container::ServiceWorkerContainer;
@@ -36,6 +37,9 @@ pub(crate) struct WorkerNavigator {
 
     // https://w3c.github.io/media-capabilities/#dom-workernavigator-mediacapabilities
     media_capabilities: OnceCell<Ref<MediaCapabilities>>,
+
+    // https://wicg.github.io/ua-client-hints/#navigatorua
+    user_agent_data: OnceCell<Ref<NavigatorUAData>>,
 
     // https://w3c.github.io/permissions/#navigator-and-workernavigator-extension
     permissions: OnceCell<Ref<Permissions>>,
@@ -54,6 +58,13 @@ impl WorkerNavigator {
         Ok(*self
             .media_capabilities
             .get_or_init(|| media_capabilities::create(cx.vm())))
+    }
+
+    /// https://wicg.github.io/ua-client-hints/#navigatorua
+    pub(crate) fn user_agent_data(&self, cx: &BrandedCallContext<'_>) -> WebIdlResult<Ref<NavigatorUAData>> {
+        Ok(*self
+            .user_agent_data
+            .get_or_init(|| NavigatorUAData::create(cx.vm(), &Self::settings(cx))))
     }
 
     pub(crate) fn service_worker(&self, cx: &BrandedCallContext<'_>) -> WebIdlResult<Ref<ServiceWorkerContainer>> {
@@ -150,6 +161,7 @@ impl WorkerNavigator {
         allocate(vm, |_| WorkerNavigator {
             global_scope,
             media_capabilities: OnceCell::new(),
+            user_agent_data: OnceCell::new(),
             permissions: OnceCell::new(),
         })
     }

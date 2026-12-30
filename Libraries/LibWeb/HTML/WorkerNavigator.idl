@@ -1,6 +1,9 @@
 // https://html.spec.whatwg.org/multipage/workers.html#workernavigator
 [Exposed=Worker, ImplementedIn=Rust]
 interface WorkerNavigator {
+    // https://wicg.github.io/ua-client-hints/#navigatorua
+    [SecureContext, SameObject] readonly attribute NavigatorUAData userAgentData;
+
     // https://w3c.github.io/media-capabilities/#dom-workernavigator-mediacapabilities
     [SameObject] readonly attribute MediaCapabilities mediaCapabilities;
 

@@ -51,6 +51,9 @@ libraries too. It works for ARM64 and x86-64 Linux.
 - **Touch.** A finger that began in a frame of another site stays with that frame until it lifts, so taps there work. A
   finger that moves away from where it began is a drag or a scroll, and no longer clicks what was under it.
   Where the window's program says that the screen takes fingers, style sheets hear of a finger instead of a mouse.
+- **Name and version.** `navigator.userAgentData` answers pages that ask for the browser's name, version and kind of
+  computer that way, with what the User-Agent header says. A window that is taller than wide is upright to
+  `screen.orientation`.
 
 ## Where the Rust work stands
 

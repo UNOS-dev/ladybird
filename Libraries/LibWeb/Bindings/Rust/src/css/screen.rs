@@ -71,6 +71,28 @@ impl GetTheParent for Screen {
     }
 }
 
+fn area_of_window(window: &CppCell, area: ScreenArea) -> IntRect {
+    let mut rect = IntRect::default();
+    // SAFETY: The window is live, and the fields of the rect are lent for the call.
+    unsafe {
+        web_css_screen_area(
+            window.as_ptr(),
+            matches!(area, ScreenArea::WebExposedAvailable),
+            &raw mut rect.x,
+            &raw mut rect.y,
+            &raw mut rect.width,
+            &raw mut rect.height,
+        );
+    }
+    rect
+}
+
+/// Whether the Web-exposed screen area is higher than wide.
+pub(crate) fn screen_is_upright(window: &CppCell) -> bool {
+    let area = area_of_window(window, ScreenArea::WebExposed);
+    area.height > area.width
+}
+
 impl Screen {
     pub(crate) fn create(vm: &Vm, realm: Gc<Realm>, window: CppCell) -> Ref<Self> {
         let object = allocate(vm, |_| Screen {
@@ -84,19 +106,7 @@ impl Screen {
     }
 
     fn area(&self, area: ScreenArea) -> IntRect {
-        let mut rect = IntRect::default();
-        // SAFETY: The window is live, and the fields of the rect are lent for the call.
-        unsafe {
-            web_css_screen_area(
-                self.window.as_ptr(),
-                matches!(area, ScreenArea::WebExposedAvailable),
-                &raw mut rect.x,
-                &raw mut rect.y,
-                &raw mut rect.width,
-                &raw mut rect.height,
-            );
-        }
-        rect
+        area_of_window(&self.window, area)
     }
 
     // https://drafts.csswg.org/cssom-view-1/#dom-screen-availwidth
@@ -147,7 +157,7 @@ impl Screen {
         if let Some(orientation) = *self.orientation.borrow() {
             return Ok(orientation);
         }
-        let orientation = ScreenOrientation::create(cx.vm(), self.realm);
+        let orientation = ScreenOrientation::create(cx.vm(), self.realm, self.window.clone());
         *self.orientation.borrow_mut(cx.vm()) = Some(orientation);
         Ok(orientation)
     }

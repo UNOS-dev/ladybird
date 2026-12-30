@@ -12,6 +12,9 @@ interface Navigator {
     // https://w3c.github.io/pointerevents/#extensions-to-the-navigator-interface
     readonly attribute long maxTouchPoints;
 
+    // https://wicg.github.io/ua-client-hints/#navigatorua
+    [SecureContext, SameObject] readonly attribute NavigatorUAData userAgentData;
+
     // https://html.spec.whatwg.org/multipage/interaction.html#useractivation
     [SameObject] readonly attribute UserActivation userActivation;
 

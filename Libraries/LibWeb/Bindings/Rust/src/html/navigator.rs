@@ -47,6 +47,7 @@ use crate::geolocation::geolocation::Geolocation;
 use crate::html::fetch_client::FetchClient;
 use crate::html::mime_type_array::MimeTypeArray;
 use crate::html::navigator_mixins;
+use crate::html::navigator_ua_data::NavigatorUAData;
 use crate::html::plugin_array::PluginArray;
 use crate::html::user_activation::UserActivation;
 use crate::html::window_or_worker_global_scope::global_scope_objects;
@@ -78,6 +79,9 @@ pub(crate) struct Navigator {
 
     // https://html.spec.whatwg.org/multipage/interaction.html#dom-navigator-useractivation
     user_activation: OnceCell<Ref<UserActivation>>,
+
+    // https://wicg.github.io/ua-client-hints/#navigatorua
+    user_agent_data: OnceCell<Ref<NavigatorUAData>>,
 
     // https://w3c.github.io/media-capabilities/#dom-navigator-mediacapabilities
     media_capabilities: OnceCell<Ref<MediaCapabilities>>,
@@ -127,6 +131,7 @@ impl Navigator {
             clipboard: OnceCell::new(),
             geolocation: OnceCell::new(),
             user_activation: OnceCell::new(),
+            user_agent_data: OnceCell::new(),
             media_capabilities: OnceCell::new(),
             media_session: OnceCell::new(),
             credentials: OnceCell::new(),
@@ -364,6 +369,13 @@ impl Navigator {
     /// https://w3c.github.io/pointerevents/#dom-navigator-maxtouchpoints
     pub(crate) fn max_touch_points(&self, _: &BrandedCallContext<'_>) -> WebIdlResult<i32> {
         Ok(maximum_touch_points())
+    }
+
+    /// https://wicg.github.io/ua-client-hints/#navigatorua
+    pub(crate) fn user_agent_data(&self, cx: &BrandedCallContext<'_>) -> WebIdlResult<Ref<NavigatorUAData>> {
+        Ok(*self
+            .user_agent_data
+            .get_or_init(|| NavigatorUAData::create(cx.vm(), &self.settings())))
     }
 
     /// https://html.spec.whatwg.org/multipage/interaction.html#dom-navigator-useractivation

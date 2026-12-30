@@ -1018,7 +1018,7 @@ Vector<GC::Root<DOM::Document>> EventLoop::take_clock_lanes_and_input_events_in(
 
 // NB: Pointer moves and wheel steps wait for a rendering update, which coalesces those that come at the display's rate.
 //     A button or key press goes ahead of the next display tick, with the events queued before it, unless an update in
-//     flight holds what it would read.
+//     flight holds what it would read, which it waits for. It goes ahead of every other task.
 void EventLoop::queue_task_to_process_input_events()
 {
     if (m_input_events_task_queued)
@@ -1026,12 +1026,13 @@ void EventLoop::queue_task_to_process_input_events()
     m_input_events_task_queued = true;
     queue_a_task(Task::Source::UserInteraction, this, nullptr, GC::create_function(GC::Heap::the(), GC::captures(*this), [](EventLoop& self) {
         self.m_input_events_task_queued = false;
-        if (self.m_running_rendering_task || self.m_rendering_update_in_flight)
+        if (!self.may_process_input_events())
             return;
         // NB: No rendering update comes with this task, and script may run for long before the next one: the lanes
         //     tick on.
         self.take_clock_lanes_and_input_events_in({});
-    }));
+    }),
+        Task::Priority::Input);
 }
 
 // https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering
@@ -1042,6 +1043,8 @@ void EventLoop::update_the_rendering()
     for (auto const& page : pages_of_local_roots())
         page->client().will_begin_rendering_update();
     auto update_start_time = HighResolutionTime::unsafe_shared_current_time();
+    m_last_rendering_update_start_time = update_start_time;
+    m_input_waits_for_rendering = false;
     ++m_rendering_scheduler_counters.updates_run;
     note_rendering_trace_event("update"sv);
     ++m_rendering_update_serial;
@@ -1752,6 +1755,22 @@ bool EventLoop::rendering_task_yields_to_document_loading() const
             && !document->is_initial_about_blank()
             && document->is_fully_active();
     });
+}
+
+// AD-HOC: The rendering task otherwise takes its turn behind all that the page queued before it, which can be seconds of
+//         work. Input that waits for it, such as a scroll, or for what it shows, gets up to half of the time for
+//         rendering. Without input, a page that is busy is still drawn from time to time, for a fifth of the time.
+bool EventLoop::rendering_task_goes_first() const
+{
+    static constexpr double longest_wait_without_input_in_ms = 100;
+
+    if (!m_rendering_task_queued || m_running_rendering_task || holds_rendering_opportunity() || rendering_task_yields_to_document_loading())
+        return false;
+    auto duration_of_last_update = max(0.0, m_last_rendering_update_end_time - m_last_rendering_update_start_time);
+    auto time_since_last_update = HighResolutionTime::unsafe_shared_current_time() - m_last_rendering_update_end_time;
+    if (m_input_waits_for_rendering)
+        return time_since_last_update >= duration_of_last_update;
+    return time_since_last_update >= max(longest_wait_without_input_in_ms, 4 * duration_of_last_update);
 }
 
 bool EventLoop::holds_rendering_opportunity() const

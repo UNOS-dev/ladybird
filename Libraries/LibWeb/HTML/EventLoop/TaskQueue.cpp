@@ -26,6 +26,8 @@ void TaskQueue::visit_edges(Visitor& visitor)
 {
     Base::visit_edges(visitor);
     visitor.visit(m_event_loop);
+    for (auto& task : m_input_tasks)
+        visitor.visit(task);
     for (auto& task : m_tasks)
         visitor.visit(task);
     for (auto& task : m_idle_tasks)
@@ -65,7 +67,9 @@ void TaskQueue::add(GC::Ref<Task> task)
     }
 
     m_last_added_task = task.ptr();
-    if (task->priority() == Task::Priority::Idle)
+    if (task->priority() == Task::Priority::Input)
+        m_input_tasks.append(*task);
+    else if (task->priority() == Task::Priority::Idle)
         m_idle_tasks.append(*task);
     else
         m_tasks.append(*task);
@@ -85,6 +89,31 @@ GC::Ptr<Task> TaskQueue::take_first_runnable()
         return nullptr;
 
     ScopeGuard run_discard_steps_guard { [&] { run_discard_steps(); } };
+
+    // AD-HOC: A page can queue seconds of work at once. The task sources may be served in any order, so what the user
+    //         pressed goes first, and then a rendering update that has waited for its share of the time.
+    if (m_event_loop->may_process_input_events()) {
+        for (auto& task : m_input_tasks) {
+            if (!is_runnable_now(task))
+                continue;
+            if (m_last_added_task.ptr() == &task)
+                m_last_added_task = {};
+            m_input_tasks.remove(task);
+            return &task;
+        }
+    }
+    if (m_event_loop->rendering_task_goes_first()) {
+        for (auto& task : m_tasks) {
+            if (task.source() != Task::Source::Rendering)
+                continue;
+            if (!is_runnable_now(task))
+                break;
+            if (m_last_added_task.ptr() == &task)
+                m_last_added_task = {};
+            m_tasks.remove(task);
+            return &task;
+        }
+    }
 
     GC::Ptr<Task> rendering_task_that_yielded;
     for (auto it = m_tasks.begin(); it != m_tasks.end();) {
@@ -158,6 +187,13 @@ bool TaskQueue::has_runnable_tasks() const
     if (m_event_loop->execution_paused())
         return false;
 
+    if (m_event_loop->may_process_input_events()) {
+        for (auto& task : m_input_tasks) {
+            if (is_runnable_now(task))
+                return true;
+        }
+    }
+
     for (auto& task : m_tasks) {
         if (m_event_loop->running_rendering_task() && task.source() == Task::Source::Rendering)
             continue;
@@ -184,6 +220,7 @@ void TaskQueue::remove_tasks_matching(Function<bool(HTML::Task const&)> filter)
                 remove_without_running(tasks, task);
         }
     };
+    remove_matching_tasks(m_input_tasks);
     remove_matching_tasks(m_tasks);
     remove_matching_tasks(m_idle_tasks);
     run_discard_steps();

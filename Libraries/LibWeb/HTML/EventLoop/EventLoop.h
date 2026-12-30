@@ -159,6 +159,8 @@ public:
     bool rendering_task_queued_or_running() const { return m_rendering_task_queued || m_running_rendering_task; }
     double last_render_opportunity_time() const { return m_last_render_opportunity_time; }
     void queue_task_to_process_input_events();
+    // Notes that input waits for the next rendering update, or for it to show what the input did.
+    void note_input_waits_for_rendering() { m_input_waits_for_rendering = true; }
     bool running_synchronous_rendering_update() const { return m_running_synchronous_rendering_update; }
 
     // https://html.spec.whatwg.org/multipage/browsing-the-web.html#termination-nesting-level
@@ -257,6 +259,10 @@ public:
     u64 first_rendering_update_to_gather_resize_observations_of(DOM::Document const&) const;
     // Whether the rendering task lets the tasks behind it go first, for a document to finish loading.
     bool rendering_task_yields_to_document_loading() const;
+    // Whether the rendering task goes ahead of the tasks queued before it.
+    bool rendering_task_goes_first() const;
+    // Whether input events may be handled between two tasks now, which a rendering update holds back.
+    bool may_process_input_events() const { return !m_running_rendering_task && !m_rendering_update_in_flight; }
     // A rendering task that would find a rendering update not yet finished keeps its place in the queue until the update
     // has finished, rather than wait for it. One that finds a frame still in flight runs beside it.
     bool holds_rendering_opportunity() const;
@@ -353,6 +359,7 @@ private:
     bool m_running_synchronous_rendering_update { false };
     bool m_rendering_task_queued { false };
     bool m_input_events_task_queued { false };
+    bool m_input_waits_for_rendering { false };
     bool m_rendering_update_requested { false };
     MonotonicTime m_rendering_task_queued_time { MonotonicTime::now_coarse() };
 
@@ -364,6 +371,7 @@ private:
         size_t repeats { 1 };
     };
     Optional<Vector<RenderingTraceLine>> m_rendering_trace;
+    double m_last_rendering_update_start_time { 0 };
     double m_last_rendering_update_end_time { 0 };
 
     GC::Ptr<GC::Function<void()>> m_rendering_task_function;

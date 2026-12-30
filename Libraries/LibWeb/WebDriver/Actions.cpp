@@ -1543,9 +1543,11 @@ public:
         m_tick_duration_has_passed = false;
 
         auto queue_next_tick = GC::create_function(GC::Heap::the(), GC::captures(*this), [](auto& self) {
+            // AD-HOC: These are what the user of an embedded page did, so they go ahead of the page's own tasks.
             HTML::queue_a_task(HTML::Task::Source::Unspecified, nullptr, nullptr, GC::create_function(GC::Heap::the(), GC::captures(self), [](auto& self) {
                 self.process_next_tick();
-            }));
+            }),
+                HTML::Task::Priority::Input);
         });
 
         // NB: Wheel input scrolls smoothly, so the scrolls that the tick's scroll actions started are pending asynchronous

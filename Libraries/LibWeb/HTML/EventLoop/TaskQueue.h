@@ -19,8 +19,8 @@ public:
     explicit TaskQueue(HTML::EventLoop&);
     virtual ~TaskQueue() override;
 
-    bool is_empty() const { return m_tasks.is_empty() && m_idle_tasks.is_empty(); }
-    size_t size_slow() const { return m_tasks.size_slow() + m_idle_tasks.size_slow(); }
+    bool is_empty() const { return m_input_tasks.is_empty() && m_tasks.is_empty() && m_idle_tasks.is_empty(); }
+    size_t size_slow() const { return m_input_tasks.size_slow() + m_tasks.size_slow() + m_idle_tasks.size_slow(); }
 
     bool has_runnable_tasks() const;
 
@@ -43,6 +43,8 @@ private:
 
     GC::Ref<HTML::EventLoop> m_event_loop;
 
+    // The tasks of input priority, which go ahead of the others.
+    Task::Queue m_input_tasks;
     Task::Queue m_tasks;
     Task::Queue m_idle_tasks;
     GC::Ptr<HTML::Task const> m_last_added_task;

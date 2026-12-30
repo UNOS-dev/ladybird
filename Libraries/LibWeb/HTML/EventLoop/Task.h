@@ -30,6 +30,8 @@ public:
     enum class Priority {
         Normal,
         Idle,
+        // Goes ahead of every other task: the user waits for the answer to a press.
+        Input,
     };
 
     // https://html.spec.whatwg.org/multipage/webappapis.html#generic-task-sources

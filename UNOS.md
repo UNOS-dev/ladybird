@@ -41,6 +41,9 @@ libraries too. It works for ARM64 and x86-64 Linux.
 - **Questions of several pages at once.** A page that waited for the answer to its own question forgot it when another
   page's question closed, and then waited forever. The window is also told which document asks.
 - **File fields.** A click on the text beside the button opens the file picker, as in other browsers.
+- **Clicks on busy pages.** A page can queue seconds of work at once, and clicks, scrolling and drawing waited behind all
+  of it. A click or key now goes first. Drawing gets up to half of the time while input waits for it, and a fifth
+  otherwise.
 
 ## Where the Rust work stands
 

@@ -321,8 +321,10 @@ void ConnectionFromClient::set_hosted_root_viewport(Web::PageId page_id, Web::HT
 
 void ConnectionFromClient::set_viewport_is_fullscreen(Web::PageId page_id, Web::ViewportIsFullscreen is_fullscreen)
 {
-    if (auto page = this->page(page_id); page.has_value())
+    if (auto page = this->page(page_id); page.has_value()) {
         page->page().set_viewport_is_fullscreen(is_fullscreen);
+        Web::HTML::main_thread_event_loop().note_input_waits_for_rendering();
+    }
 }
 
 void ConnectionFromClient::deny_fullscreen_window(Web::PageId page_id)
@@ -1090,6 +1092,8 @@ void ConnectionFromClient::set_viewport(Web::PageId page_id, Web::DevicePixelSiz
     if (auto page = this->page(page_id); page.has_value()) {
         page->set_viewport(size, device_pixel_ratio);
         page->page().set_viewport_is_fullscreen(is_fullscreen);
+        // The window shows the page at its old size until then.
+        Web::HTML::main_thread_event_loop().note_input_waits_for_rendering();
     }
 }
 
@@ -1345,6 +1349,7 @@ void ConnectionFromClient::enqueue_input_event(Web::QueuedInputEvent event)
     auto is_discrete = is_discrete_input_event(event.event);
     m_input_event_queue.enqueue(move(event));
     page->page().client().request_frame();
+    Web::HTML::main_thread_event_loop().note_input_waits_for_rendering();
     if (is_discrete)
         Web::HTML::main_thread_event_loop().queue_task_to_process_input_events();
 }

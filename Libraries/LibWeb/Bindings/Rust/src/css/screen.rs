@@ -87,10 +87,10 @@ fn area_of_window(window: &CppCell, area: ScreenArea) -> IntRect {
     rect
 }
 
-/// Whether the Web-exposed screen area is higher than wide.
+/// Whether the Web-exposed screen area is portrait, which a square one is, as for the orientation media feature.
 pub(crate) fn screen_is_upright(window: &CppCell) -> bool {
     let area = area_of_window(window, ScreenArea::WebExposed);
-    area.height > area.width
+    area.height >= area.width
 }
 
 impl Screen {
@@ -103,6 +103,11 @@ impl Screen {
         });
         object.event_target.set_owner(object);
         object
+    }
+
+    /// The ScreenOrientation, if script has asked for it.
+    pub(crate) fn orientation_if_any(&self) -> Option<Ref<ScreenOrientation>> {
+        *self.orientation.borrow()
     }
 
     fn area(&self, area: ScreenArea) -> IntRect {

@@ -151,7 +151,10 @@ pub(crate) fn product_sub() -> Utf16String {
 // https://html.spec.whatwg.org/multipage/system-state.html#dom-navigator-useragent
 pub(crate) fn user_agent(settings: &CppEnvironmentSettingsObject) -> Utf16String {
     // Must return the default `User-Agent` value.
-    Utf16String::from_latin1(&environment_default_user_agent_value(settings))
+    // NB: The value is a header's bytes, which hold UTF-8 where it has other characters than ASCII.
+    Utf16String::from_utf8(&String::from_utf8_lossy(&environment_default_user_agent_value(
+        settings,
+    )))
 }
 
 // https://html.spec.whatwg.org/multipage/system-state.html#dom-navigator-vendor

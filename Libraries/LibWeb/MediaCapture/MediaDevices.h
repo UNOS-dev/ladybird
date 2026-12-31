@@ -110,7 +110,7 @@ private:
     bool can_use_camera_feature() const;
     bool device_information_can_be_exposed();
     bool device_enumeration_can_proceed();
-    bool get_user_media_can_proceed() const;
+    bool get_user_media_can_proceed(bool audio_requested, bool video_requested) const;
     bool is_in_view() const;
     bool has_live_device_of_kind(Utf16FlyString const& kind) const;
     void set_device_information_exposure(bool audio_requested, bool video_requested, bool value);

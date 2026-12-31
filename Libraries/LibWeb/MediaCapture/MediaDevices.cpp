@@ -216,9 +216,24 @@ void MediaDevices::system_focus_changed()
         }));
 }
 
-bool MediaDevices::get_user_media_can_proceed() const
+bool MediaDevices::get_user_media_can_proceed(bool audio_requested, bool video_requested) const
 {
-    return is_in_view() && m_window->associated_document().has_focus();
+    if (!is_in_view())
+        return false;
+
+    // NB: It is the top-level traversable that has system focus or not, wherever in it the document is.
+    if (m_window->associated_document().page().client().has_focus())
+        return true;
+
+    // NB: The specification requests permission (step 11.5) before it waits for system focus (step 11.7). Here the wait
+    //     comes first, and is for a request that would start to capture without asking. Any other request is refused or
+    //     puts a question to the user, which needs no focus, and a page is not left without an answer.
+    auto& settings = HTML::relevant_settings_object(*m_window);
+    auto is_granted = [&](Web::Permissions::PermissionName name) {
+        return PermissionsAPI::permission_state(name, settings) == PermissionsAPI::PermissionState::Granted;
+    };
+    return !(audio_requested && is_granted(Web::Permissions::PermissionName::Microphone))
+        && !(video_requested && is_granted(Web::Permissions::PermissionName::Camera));
 }
 
 bool MediaDevices::is_in_view() const
@@ -295,8 +310,11 @@ void MediaDevices::enumerate_devices(GC::Ref<WebIDL::Promise> promise)
     }
 
     // AD-HOC: The cameras are the CameraServer's to list, and it is first asked when a page wants to know.
-    Camera::Devices::the().ensure_watching();
-    if (!Audio::AudioDevices::the().has_device_list() || !Camera::Devices::the().has_device_list()) {
+    //         Before the user lets it, the page hears nothing of them, so they are not looked for.
+    auto cameras_are_wanted = camera_information_can_be_exposed();
+    if (cameras_are_wanted)
+        Camera::Devices::the().ensure_watching();
+    if (!Audio::AudioDevices::the().has_device_list() || (cameras_are_wanted && !Camera::Devices::the().has_device_list())) {
         m_pending_enumerate_devices_requests.append({ promise });
         return;
     }
@@ -419,15 +437,19 @@ GC::RootVector<GC::Ref<MediaDeviceInfo>> MediaDevices::create_list_of_device_inf
     }
 
     // 6. If microphone information can be exposed on mediaDevices is false, truncate microphoneList to its first item.
+    // AD-HOC: Whether there is a microphone is for the user to tell, too, so until then every page sees one without a name.
     if (!microphone_information_can_be_exposed()) {
-        while (microphone_list.size() > 1)
-            microphone_list.take_last();
+        microphone_list.clear();
+        if (can_use_microphone_feature())
+            microphone_list.append(MediaDeviceInfo::create({}, MediaDeviceKind::Audioinput, {}, {}));
     }
 
     // 7. If camera information can be exposed on mediaDevices is false, truncate cameraList to its first item.
+    // AD-HOC: As for the microphones. The CameraServer is not even started for the page before then.
     if (!camera_information_can_be_exposed()) {
-        while (camera_list.size() > 1)
-            camera_list.take_last();
+        camera_list.clear();
+        if (can_use_camera_feature())
+            camera_list.append(MediaDeviceInfo::create({}, MediaDeviceKind::Videoinput, {}, {}));
     }
 
     // 8. Run the following sub steps for each discovered device in deviceList, device.
@@ -517,7 +539,9 @@ void MediaDevices::queue_get_user_media_task(GC::Ref<WebIDL::Promise> promise, O
         Vector<Audio::AudioDeviceInfo> candidate_set = audio_input_devices;
 
         // 11.3.1 If candidateSet is the empty set, jump to the step labeled NotFound Failure below.
-        if (candidate_set.is_empty()) {
+        // AD-HOC: A page the user has not answered yet is not told that there is no microphone. It hears so after the grant.
+        auto& requesting_settings = HTML::relevant_settings_object(*media_devices->m_window);
+        if (candidate_set.is_empty() && PermissionsAPI::permission_state(Web::Permissions::PermissionName::Microphone, requesting_settings) == PermissionsAPI::PermissionState::Granted) {
             // 11.13.2 Reject p with a new DOMException object whose name attribute has the value "NotFoundError".
             reject_not_found("No audio input devices available"_utf16);
             return;
@@ -621,7 +645,8 @@ void MediaDevices::queue_get_user_media_task(GC::Ref<WebIDL::Promise> promise, O
                     break;
                 }
                 if (!final_candidate.has_value()) {
-                    WebIDL::reject_promise(*promise, WebIDL::NotReadableError::create("No readable audio input devices available"_utf16));
+                    // 11.13.2 Reject p with a new DOMException object whose name attribute has the value "NotFoundError".
+                    WebIDL::reject_promise(*promise, WebIDL::NotFoundError::create("No audio input devices available"_utf16));
                     return;
                 }
 
@@ -718,7 +743,7 @@ void MediaDevices::process_pending_enumerate_devices_requests()
     // A request that waits for the cameras has them asked for now, as one made while it could not proceed hasn't.
     // NB: A server that can't be reached is reported as no cameras at once, to the listener that brings us back here,
     //     so they are asked for only while there is no list, which that report is.
-    if (!m_pending_enumerate_devices_requests.is_empty() && !Camera::Devices::the().has_device_list()) {
+    if (!m_pending_enumerate_devices_requests.is_empty() && camera_information_can_be_exposed() && !Camera::Devices::the().has_device_list()) {
         Camera::Devices::the().ensure_watching();
         if (!Camera::Devices::the().has_device_list())
             return;
@@ -733,11 +758,10 @@ void MediaDevices::process_pending_enumerate_devices_requests()
 
 void MediaDevices::process_pending_get_user_media_requests()
 {
-    if (!get_user_media_can_proceed())
-        return;
-
     GC::RootVector<PendingGetUserMediaRequest> ready_requests;
     m_pending_get_user_media_requests.remove_all_matching([&](auto& request) {
+        if (!get_user_media_can_proceed(request.audio_requested, request.video_request.has_value()))
+            return false;
         if (request.audio_requested && !Audio::AudioDevices::the().has_device_list())
             return false;
         ready_requests.append(move(request));
@@ -864,7 +888,7 @@ void MediaDevices::get_user_media(GC::Ref<WebIDL::Promise> promise, bool audio_r
     // 11. Run the following steps in parallel.
     // AD-HOC: Keep the request queued until isInView and hasSystemFocus allow the deferred task
     // to continue without spinning in the event loop.
-    if (!get_user_media_can_proceed() || (audio_requested && !Audio::AudioDevices::the().has_device_list())) {
+    if (!get_user_media_can_proceed(audio_requested, video_requested) || (audio_requested && !Audio::AudioDevices::the().has_device_list())) {
         m_pending_get_user_media_requests.append({
             .promise = promise,
             .device_id_constraint = move(device_id_constraint),
@@ -915,9 +939,12 @@ void MediaDevices::acquire_video_track(GC::Ref<WebIDL::Promise> promise, GC::Ref
 {
     // NB: These are the steps of getUserMedia() for the media type "video", from where the request may proceed.
 
-    // AD-HOC: The cameras are the CameraServer's to list, and it is first asked when a page wants one.
-    Camera::Devices::the().ensure_watching();
-    run_with_camera_device_list(DeviceListAge::Any, GC::create_function(heap(), GC::captures(GC::Ref(*this), promise, stream, move(video_request)), [](auto& media_devices, auto& promise, auto& stream, auto& video_request) {
+    // AD-HOC: The cameras are the CameraServer's to list, and it is first asked when a page the user lets have one wants
+    //         one. A page the user has not answered yet is not told that there is none, so it goes on to the question.
+    auto is_granted = PermissionsAPI::permission_state(Web::Permissions::PermissionName::Camera, HTML::relevant_settings_object(*m_window)) == PermissionsAPI::PermissionState::Granted;
+    if (is_granted)
+        Camera::Devices::the().ensure_watching();
+    auto request_the_camera = GC::create_function(heap(), GC::captures(GC::Ref(*this), promise, stream, move(video_request), is_granted), [](auto& media_devices, auto& promise, auto& stream, auto& video_request, auto& is_granted) {
         auto const& device_id_constraint = video_request.device_id_constraint;
 
         // 11.3.1 For each possible configuration of each possible source device of media of type kind, conceive a
@@ -926,7 +953,7 @@ void MediaDevices::acquire_video_track(GC::Ref<WebIDL::Promise> promise, GC::Ref
         //        candidateSet.
         //        If candidateSet is the empty set, jump to the step labeled NotFound Failure below.
         auto candidate_set = Camera::Devices::the().devices();
-        if (candidate_set.is_empty()) {
+        if (is_granted && candidate_set.is_empty()) {
             // 11.13.2 Reject p with a new DOMException object whose name attribute has the value "NotFoundError".
             media_devices->fail_get_user_media(promise, stream, WebIDL::NotFoundError::create("No cameras available"_utf16));
             return;
@@ -980,6 +1007,7 @@ void MediaDevices::acquire_video_track(GC::Ref<WebIDL::Promise> promise, GC::Ref
 
             // AD-HOC: The cameras' names and ids reach this process only once the Browser has told its CameraServer of
             //         the grant, so finalSet is gathered from a list fetched after it.
+            Camera::Devices::the().ensure_watching();
             media_devices->run_with_camera_device_list(DeviceListAge::Fresh, GC::create_function(GC::Heap::the(), GC::captures(media_devices, promise, stream, video_request), [](auto& media_devices, auto& promise, auto& stream, auto& video_request) {
                 // AD-HOC: The user may have taken the permission away while the list was fetched, and no track is
                 //         created for a document that may no longer capture.
@@ -1020,7 +1048,11 @@ void MediaDevices::acquire_video_track(GC::Ref<WebIDL::Promise> promise, GC::Ref
                         break;
                 }
                 // NB: A camera with no id is one this process may not open, as before the permission.
-                if (!final_candidate.has_value() || final_candidate->dom_device_id.is_empty()) {
+                if (!final_candidate.has_value()) {
+                    media_devices->fail_get_user_media(promise, stream, WebIDL::NotFoundError::create("No cameras available"_utf16));
+                    return;
+                }
+                if (final_candidate->dom_device_id.is_empty()) {
                     media_devices->fail_get_user_media(promise, stream, WebIDL::NotReadableError::create("No readable cameras available"_utf16));
                     return;
                 }
@@ -1102,7 +1134,11 @@ void MediaDevices::acquire_video_track(GC::Ref<WebIDL::Promise> promise, GC::Ref
             }));
         });
         PermissionsAPI::request_permission_with_user_prompt(camera_permission, settings_object, on_camera_permission_decided, device_is_named);
-    }));
+    });
+    if (is_granted)
+        run_with_camera_device_list(DeviceListAge::Any, request_the_camera);
+    else
+        request_the_camera->function()();
 }
 
 Vector<MediaDevices::StoredDevice> MediaDevices::current_device_snapshot()

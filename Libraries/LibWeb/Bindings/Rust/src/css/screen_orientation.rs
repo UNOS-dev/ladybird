@@ -7,19 +7,23 @@
 
 //! ScreenOrientation, https://w3c.github.io/screen-orientation/#screenorientation-interface
 
+use core::cell::Cell;
 use core::ffi::c_void;
 use core::ptr::NonNull;
 
 use ak::Utf16String;
 use libjs_rust::api::{Gc, Realm, Trace, Vm};
 
-use crate::bindings::cpp_cell::CppCell;
+use crate::bindings::cpp_cell::{CppCell, LentCppCell, cpp_class};
 use crate::bindings::event_target::{CppEventTarget, GetTheParent};
-use crate::bindings::interface::{Ref, Wrappable, allocate};
+use crate::bindings::global_object::CppWindow;
+use crate::bindings::interface::{Ref, Wrappable, allocate, with_temporary_execution_context};
 use crate::bindings::world::{self, BrandedCallContext};
 use crate::bindings::{Exception, WebIdlResult};
 use crate::css::screen::screen_is_upright;
+use crate::dom::event::Event;
 use crate::html::navigator::device_has_touch_screen;
+use crate::html::window_or_worker_global_scope::global_scope_objects;
 
 /// The enumeration OrientationType of CSS/ScreenOrientation.idl.
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -50,6 +54,8 @@ pub(crate) struct ScreenOrientation {
     event_target: CppEventTarget,
     realm: Gc<Realm>,
     window: CppCell,
+    /// Whether the screen was upright when script was last told.
+    was_upright: Cell<bool>,
 }
 
 impl Wrappable for ScreenOrientation {
@@ -73,6 +79,7 @@ impl ScreenOrientation {
         let object = allocate(vm, |_| ScreenOrientation {
             event_target: CppEventTarget::new(),
             realm,
+            was_upright: Cell::new(screen_is_upright(&window)),
             window,
         });
         object.event_target.set_owner(object);
@@ -99,8 +106,7 @@ impl ScreenOrientation {
 
     // https://w3c.github.io/screen-orientation/#type-attribute
     pub(crate) fn r#type(&self, _: &BrandedCallContext<'_>) -> WebIdlResult<OrientationType> {
-        // FIXME: Tell the secondary orientations from the primary ones, and fire the change event. The shape of the screen
-        //        is all that we know of it.
+        // FIXME: Tell the secondary orientations from the primary ones. The shape of the screen is all that we know of it.
         Ok(if screen_is_upright(&self.window) {
             OrientationType::PortraitPrimary
         } else {
@@ -117,4 +123,30 @@ impl ScreenOrientation {
             0
         })
     }
+}
+
+/// Fires the change event at the ScreenOrientation of the window, if the screen turned since script was last told.
+/// https://w3c.github.io/screen-orientation/#dfn-screen-orientation-change-steps
+// NB: The event loop runs this with each rendering update, which a hidden document has none of, so that one hears of the
+//     turn once it is shown.
+#[unsafe(no_mangle)]
+pub extern "C" fn web_rust_window_run_screen_orientation_change_steps(window: &LentCppCell<cpp_class::Window>) {
+    let vm = window.vm();
+    let realm = CppWindow::from_lent(window).realm();
+    let Some(orientation) = global_scope_objects(vm, realm)
+        .screen
+        .get()
+        .and_then(|screen| screen.orientation_if_any())
+    else {
+        return;
+    };
+    let is_upright = screen_is_upright(&orientation.window);
+    if orientation.was_upright.replace(is_upright) == is_upright {
+        return;
+    }
+    with_temporary_execution_context(realm, || {
+        orientation
+            .event_target
+            .dispatch_event(Event::create(realm, "change", false, false, false));
+    });
 }

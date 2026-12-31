@@ -61,6 +61,9 @@ void web_html_restore_the_javascript_execution_context_stack();
 bool web_html_javascript_execution_context_stack_is_empty();
 // Defined in Bindings/Rust/src/paint_timing/paint_timing.rs.
 void web_rust_paint_timing_mark_paint_timing(DOM::Document&);
+
+// Defined in Bindings/Rust/src/css/screen_orientation.rs.
+void web_rust_window_run_screen_orientation_change_steps(Window const&);
 // Defined in Bindings/Rust/src/request_idle_callback/idle_callbacks.rs.
 bool web_html_window_has_idle_callbacks(Window&);
 void web_html_window_start_an_idle_period(Window&);
@@ -1118,6 +1121,9 @@ void EventLoop::update_the_rendering()
     // 8. For each doc of docs, run the resize steps for doc. [CSSOMVIEW]
     for (auto& document : docs) {
         document->run_the_resize_steps();
+        // NB: The screen turns as the view does. https://w3c.github.io/screen-orientation/#dfn-screen-orientation-change-steps
+        if (auto window = document->window(); window && document->is_fully_active())
+            web_rust_window_run_screen_orientation_change_steps(*window);
     }
 
     // 9. For each doc of docs, run the scroll steps for doc. [CSSOMVIEW]

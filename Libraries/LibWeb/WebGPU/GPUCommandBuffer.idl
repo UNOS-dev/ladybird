@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#gpucommandbuffer
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 interface GPUCommandBuffer {
 };
 

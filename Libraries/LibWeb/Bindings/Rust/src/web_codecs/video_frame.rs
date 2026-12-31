@@ -258,6 +258,9 @@ pub(crate) struct VideoFrame {
     /// The visible part of the picture as it is drawn, once something drew it.
     #[gc(untraced)]
     drawn_image: RefCell<Option<ImageFrameHandle>>,
+    /// What happens when the frame is closed.
+    #[gc(untraced)]
+    when_closed: RefCell<Vec<Box<dyn FnOnce()>>>,
 }
 
 impl Wrappable for VideoFrame {
@@ -396,6 +399,7 @@ impl VideoFrame {
             timestamp,
             color_space: Cell::new(None),
             drawn_image: RefCell::new(None),
+            when_closed: RefCell::default(),
         });
         frame
             .color_space
@@ -826,6 +830,14 @@ impl VideoFrame {
         self.detached.set(true);
         self.contents.borrow_mut().take();
         self.drawn_image.borrow_mut().take();
+        for steps in self.when_closed.take() {
+            steps();
+        }
+    }
+
+    /// Has the steps, which hold no cells, run once the frame is closed.
+    pub(crate) fn when_closed(&self, steps: impl FnOnce() + 'static) {
+        self.when_closed.borrow_mut().push(Box::new(steps));
     }
 
     pub(crate) fn is_detached(&self) -> bool {

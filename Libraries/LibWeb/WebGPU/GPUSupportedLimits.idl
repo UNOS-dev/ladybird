@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#gpusupportedlimits
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 interface GPUSupportedLimits {
     readonly attribute unsigned long maxTextureDimension1D;
     readonly attribute unsigned long maxTextureDimension2D;

@@ -470,6 +470,35 @@ ErrorOr<NonnullRefPtr<ImageDecoderControlClient>> launch_image_decoder_process(u
     return launch_server_process_for<ImageDecoderControlClient>(owner_child_id, is_private, "ladybird-image"sv, {}, ImageDecoder::sandbox_policy(), site);
 }
 
+bool may_launch_another_helper(Vector<MonotonicTime>& launch_times)
+{
+    static constexpr size_t MAX_LAUNCHES_PER_MINUTE = 5;
+    auto now = MonotonicTime::now_coarse();
+    launch_times.remove_all_matching([&](auto launch_time) { return now - launch_time >= AK::Duration::from_seconds(60); });
+    if (launch_times.size() >= MAX_LAUNCHES_PER_MINUTE)
+        return false;
+    launch_times.append(now);
+    return true;
+}
+
+// Launches a helper, and returns the renderer's end of the transport to it.
+// NB: A renderer's sandbox does not let it spawn processes, so the Browser launches the helper and hands its end of the
+//     transport over.
+static ErrorOr<IPC::TransportHandle> launch_process_with_transport(u64 owner_child_id, IsPrivate is_private, StringView name, Vector<ByteString> arguments, Sandbox::Policy const& policy, u64& child_id)
+{
+    auto type = process_type_from_name(name).value();
+    OwnPtr<IPC::Transport> transport;
+    TRY(launch_helper_process(name, move(arguments), policy, is_private, [&](Core::ProcessSpawnOptions const& options, bool capture_output) -> ErrorOr<WebView::Process> {
+        auto [process, new_transport] = TRY(WebView::Process::spawn_with_transport(type, options, capture_output));
+        process.set_owner_child_id(owner_child_id);
+        child_id = process.child_id();
+        transport = move(new_transport);
+        return move(process);
+    }));
+
+    return transport->release_for_transfer();
+}
+
 // Launches a helper that serves the given renderer alone, and returns the renderer's end of the transport to it.
 static ErrorOr<IPC::TransportHandle> launch_process_for_one_renderer(WebContentClient& client, StringView name, Vector<ByteString> arguments, Sandbox::Policy const& policy)
 {
@@ -485,17 +514,8 @@ static ErrorOr<IPC::TransportHandle> launch_process_for_one_renderer(WebContentC
     for (auto child_id : previous_helpers)
         (void)Application::process_manager().terminate_child(child_id, Core::Process::TerminationMode::Forceful);
 
-    // NB: The renderer's sandbox does not let it spawn processes, so the Browser launches the helper and hands its end
-    //     of the transport over.
-    OwnPtr<IPC::Transport> transport;
-    TRY(launch_helper_process(name, move(arguments), policy, client.is_private(), [&](Core::ProcessSpawnOptions const& options, bool capture_output) -> ErrorOr<WebView::Process> {
-        auto [process, new_transport] = TRY(WebView::Process::spawn_with_transport(type, options, capture_output));
-        process.set_owner_child_id(client.child_id());
-        transport = move(new_transport);
-        return move(process);
-    }));
-
-    return transport->release_for_transfer();
+    u64 child_id = 0;
+    return launch_process_with_transport(client.child_id(), client.is_private(), name, move(arguments), policy, child_id);
 }
 
 ErrorOr<IPC::TransportHandle> launch_webrtc_client_process(WebContentClient& client)
@@ -512,9 +532,16 @@ ErrorOr<IPC::TransportHandle> launch_webrtc_client_process(WebContentClient& cli
     return launch_process_for_one_renderer(client, "ladybird-webrtc"sv, move(arguments), WebRTCClient::sandbox_policy(network_access));
 }
 
-ErrorOr<IPC::TransportHandle> launch_web_gpu_process(WebContentClient& client)
+// NB: The workers in the process of a page each have a process of their own, next to the one of the page. An agent keeps
+//     the child ID of its own, and only asks again once it has lost it.
+ErrorOr<IPC::TransportHandle> launch_web_gpu_process(u64 owner_child_id, IsPrivate is_private, Optional<u64>& child_id)
 {
-    return launch_process_for_one_renderer(client, "ladybird-webgpu"sv, {}, WebGPU::sandbox_policy());
+    if (child_id.has_value())
+        (void)Application::process_manager().terminate_child(child_id.release_value(), Core::Process::TerminationMode::Forceful);
+    u64 new_child_id = 0;
+    auto handle = TRY(launch_process_with_transport(owner_child_id, is_private, "ladybird-webgpu"sv, {}, WebGPU::sandbox_policy(), new_child_id));
+    child_id = new_child_id;
+    return handle;
 }
 
 ErrorOr<NonnullRefPtr<AudioServerControlClient>> launch_audio_server_process(u64 owner_child_id, IsPrivate is_private)

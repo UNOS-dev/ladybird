@@ -60,6 +60,7 @@ public:
 
     // Asks the Browser to spawn this worker's MediaServer if it has none, and to connect a client to it.
     ErrorOr<IPC::TransportHandle> request_media_server_transport_handle();
+    ErrorOr<IPC::TransportHandle> request_web_gpu_transport_handle();
     // Asks the Browser to connect this worker to the ImageDecoder of its process.
     ErrorOr<NonnullOwnPtr<IPC::Transport>> request_image_decoder_transport();
 

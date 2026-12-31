@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#namespacedef-gpubufferusage
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 namespace GPUBufferUsage {
     const GPUFlagsConstant MAP_READ      = 0x0001;
     const GPUFlagsConstant MAP_WRITE     = 0x0002;

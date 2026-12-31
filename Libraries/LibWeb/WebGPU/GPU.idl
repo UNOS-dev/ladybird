@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#gpu
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 interface GPU {
     [CreatesPromise] Promise<GPUAdapter?> requestAdapter(optional GPURequestAdapterOptions options = {});
     GPUTextureFormat getPreferredCanvasFormat();

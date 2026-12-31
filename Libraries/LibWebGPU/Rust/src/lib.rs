@@ -17,6 +17,8 @@ mod ipc_types {
     include!(concat!(env!("OUT_DIR"), "/WebGPUServerEndpoint.rs"));
     include!(concat!(env!("OUT_DIR"), "/WebGPUClientEndpoint.rs"));
 }
+#[cfg(feature = "server")]
+mod external_textures;
 pub mod messages;
 pub mod names;
 #[cfg(feature = "server")]

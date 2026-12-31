@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#gpucomputepassencoder
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 interface GPUComputePassEncoder {
     undefined setPipeline(GPUComputePipeline pipeline);
     undefined dispatchWorkgroups(GPUSize32 workgroupCountX, optional GPUSize32 workgroupCountY = 1, optional GPUSize32 workgroupCountZ = 1);

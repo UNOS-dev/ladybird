@@ -23,6 +23,7 @@ use libwebgpu_rust::wgpu_core::resource::{BufferDescriptor, QuerySetDescriptor, 
 use libwebgpu_rust::wgpu_types as wgt;
 
 use super::descriptions::{self, Kept, flags};
+use super::external_image::{frame_of, message_with_image};
 use super::gpu_adapter_info::GPUAdapterInfo;
 use super::gpu_bind_group::GPUBindGroup;
 use super::gpu_bind_group_layout::GPUBindGroupLayout;
@@ -31,6 +32,7 @@ use super::gpu_command_encoder::GPUCommandEncoder;
 use super::gpu_compute_pipeline::GPUComputePipeline;
 use super::gpu_device_lost_info::GPUDeviceLostInfo;
 use super::gpu_error::AnyGPUError;
+use super::gpu_external_texture::GPUExternalTexture;
 use super::gpu_pipeline_error::GPUPipelineError;
 use super::gpu_pipeline_layout::GPUPipelineLayout;
 use super::gpu_query_set::GPUQuerySet;
@@ -44,9 +46,10 @@ use super::gpu_supported_limits::GPUSupportedLimits;
 use super::gpu_texture::{GPUTexture, TextureFacts};
 use super::gpu_types::{
     GPUBindGroupDescriptor, GPUBindGroupLayoutDescriptor, GPUBufferDescriptor, GPUCommandEncoderDescriptor,
-    GPUComputePipelineDescriptor, GPUErrorFilter, GPUPipelineLayoutDescriptor, GPUQuerySetDescriptor, GPUQueryType,
-    GPURenderBundleEncoderDescriptor, GPURenderPipelineDescriptor, GPUSamplerDescriptor, GPUShaderModuleDescriptor,
-    GPUTextureDescriptor,
+    GPUComputePipelineDescriptor, GPUErrorFilter, GPUExternalTextureDescriptor, GPUPipelineLayoutDescriptor,
+    GPUQuerySetDescriptor, GPUQueryType, GPURenderBundleEncoderDescriptor, GPURenderPipelineDescriptor,
+    GPUSamplerDescriptor, GPUShaderModuleDescriptor, GPUTextureDescriptor, GPUTextureDimension, GPUTextureFormat,
+    HTMLVideoElementOrVideoFrame,
 };
 use super::gpu_uncaptured_error_event::GPUUncapturedErrorEvent;
 use super::objects::{Device, DeviceObject, dom_exception, label_of, range_error, type_error};
@@ -54,7 +57,10 @@ use crate::bindings::WebIdlResult;
 use crate::bindings::conversions::UsvString;
 use crate::bindings::event_target::{CppEventTarget, GetTheParent};
 use crate::bindings::interface::{Ref, Wrappable, allocate, with_temporary_execution_context_and_callbacks};
+use crate::bindings::promise::{TaskSource, queue_a_global_task};
 use crate::bindings::world::{BrandedCallContext, Promise, StoredPromise};
+use crate::web_gl::state::reject_texture_image_source_that_is_not_origin_clean;
+use crate::web_gl::web_gl_rendering_context_overloads::TexImageSource;
 
 // https://gpuweb.github.io/gpuweb/#gpudevice
 #[derive(Trace)]
@@ -249,6 +255,81 @@ impl GPUDevice {
             wgt::TextureUsages::empty(),
             view_formats,
         ))
+    }
+
+    // https://gpuweb.github.io/gpuweb/#dom-gpudevice-importexternaltexture
+    // FIXME: Give the page the same external texture for as long as the video shows the same frame.
+    // FIXME: Respect the color space of the descriptor.
+    pub(crate) fn import_external_texture(
+        &self,
+        cx: &BrandedCallContext<'_>,
+        descriptor: GPUExternalTextureDescriptor,
+    ) -> WebIdlResult<Ref<GPUExternalTexture>> {
+        // 2. Let usability be ? check the usability of the image argument(source).
+        let source = match descriptor.source {
+            HTMLVideoElementOrVideoFrame::HTMLVideoElement(video) => TexImageSource::HTMLVideoElement(video),
+            HTMLVideoElementOrVideoFrame::VideoFrame(frame) => TexImageSource::VideoFrame(frame),
+        };
+        // 4. If source is not origin-clean, throw a SecurityError and return.
+        reject_texture_image_source_that_is_not_origin_clean(&source)?;
+        let frame = frame_of(&source);
+        if frame.is_none() {
+            // 3. If usability is not good, generate a validation error, and return an invalid GPUExternalTexture.
+            if matches!(source, TexImageSource::VideoFrame(_)) {
+                return Err(dom_exception("InvalidStateError", "The frame is closed"));
+            }
+            self.device.validation_error("The video has no picture");
+        }
+        // 5. Let data be the result of converting the current image contents of source into the color space, with
+        //    premultiplied alpha.
+        let side = |length: i32| u32::try_from(length).unwrap_or(1).max(1);
+        let texture = GPUTexture::create(
+            cx.vm(),
+            &self.device,
+            descriptor.parent.label,
+            TextureFacts {
+                size: wgt::Extent3d {
+                    width: frame.as_ref().map_or(1, |frame| side(frame.width())),
+                    height: frame.as_ref().map_or(1, |frame| side(frame.height())),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: GPUTextureDimension::_2d,
+                format: GPUTextureFormat::Rgba8unorm,
+                usage: (wgt::TextureUsages::TEXTURE_BINDING | wgt::TextureUsages::COPY_DST).bits(),
+            },
+            wgt::TextureUsages::empty(),
+            Vec::new(),
+        );
+        if let Some(frame) = &frame {
+            let Some(message) = message_with_image(&self.device, texture.object().id(), frame) else {
+                return Err(dom_exception("OperationError", "There is no memory for the picture"));
+            };
+            self.device.send(&message);
+        }
+        // 6. Let result be a new GPUExternalTexture object wrapping data.
+        let result = GPUExternalTexture::create(cx.vm(), texture);
+        match source {
+            // 7. If source is an HTMLVideoElement, queue an automatic expiry task.
+            TexImageSource::HTMLVideoElement(_) => {
+                queue_a_global_task(
+                    cx.vm(),
+                    self.realm.global_object(),
+                    TaskSource::Unspecified,
+                    texture,
+                    |_, texture| texture.destroy_on_server(),
+                );
+            }
+            // NB: The one of a VideoFrame expires when the frame is closed.
+            TexImageSource::VideoFrame(frame) => {
+                let device = self.device.clone();
+                let handle = texture.object().handle();
+                frame.when_closed(move || device.send(&Message::DestroyTexture(handle.id())));
+            }
+            _ => {}
+        }
+        Ok(result)
     }
 
     // https://gpuweb.github.io/gpuweb/#dom-gpudevice-createsampler

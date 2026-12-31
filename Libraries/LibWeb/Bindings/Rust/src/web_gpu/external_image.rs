@@ -9,8 +9,13 @@
 
 use libcompositing_rust::display_list::canvas_2d_recorder::ColorSpace;
 use libgfx_rust::image_frame::ImageFrameHandle;
+use libwebgpu_rust::messages::Message;
+use libwebgpu_rust::wgpu_core::command::TexelCopyTextureInfo;
+use libwebgpu_rust::wgpu_core::id::TextureId;
+use libwebgpu_rust::wgpu_types as wgt;
 use libwebgpu_rust::wgpu_types::TextureFormat;
 
+use super::objects::Device;
 use crate::canvas_2d::canvas::image_frame_from_pixels;
 use crate::html::canvas_pattern::read_back_current_video_frame;
 use crate::html::image_bitmap::BitmapFormat;
@@ -99,6 +104,37 @@ pub(super) struct Part {
     pub(super) y: u32,
     pub(super) width: u32,
     pub(super) height: u32,
+}
+
+/// What writes the whole image, with premultiplied alpha, into the texture of the format rgba8unorm and the image's size.
+pub(super) fn message_with_image(device: &Device, texture: TextureId, frame: &ImageFrameHandle) -> Option<Message> {
+    let part = Part {
+        x: 0,
+        y: 0,
+        width: u32::try_from(frame.width()).ok()?,
+        height: u32::try_from(frame.height()).ok()?,
+    };
+    Some(Message::WriteTexture {
+        device: device.id(),
+        queue: device.queue(),
+        destination: TexelCopyTextureInfo {
+            texture,
+            mip_level: 0,
+            origin: wgt::Origin3d::ZERO,
+            aspect: wgt::TextureAspect::All,
+        },
+        data: pixels_of(frame, &part, false, true, TextureFormat::Rgba8Unorm)?,
+        layout: wgt::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(part.width * 4),
+            rows_per_image: Some(part.height),
+        },
+        size: wgt::Extent3d {
+            width: part.width,
+            height: part.height,
+            depth_or_array_layers: 1,
+        },
+    })
 }
 
 /// The pixels of the part of the image, which is in it, in rows without gaps.

@@ -207,6 +207,20 @@ impl Client {
         Some(client)
     }
 
+    /// Lets go of the client of this thread, which ends, and of what waits for it. Nothing hears of that.
+    pub fn forget_client_of_this_thread() {
+        let Some(client) = CLIENT.with(|client| client.borrow_mut().take()) else {
+            return;
+        };
+        client.has_ended.set(true);
+        client.gathered.take();
+        client.dispatcher.close();
+        let requests = client.requests.take();
+        let pictures = client.pictures.take();
+        let devices = client.devices.take();
+        drop((requests, pictures, devices));
+    }
+
     fn new(transport: Transport) -> Rc<Self> {
         let event_loop = CoreEventLoop::current();
         Rc::new_cyclic(|this: &Weak<Self>| {

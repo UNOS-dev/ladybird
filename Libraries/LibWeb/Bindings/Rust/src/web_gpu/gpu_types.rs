@@ -15,16 +15,18 @@ use super::gpu_bind_group_layout::GPUBindGroupLayout;
 use super::gpu_buffer::GPUBuffer;
 use super::gpu_device::GPUDevice;
 use super::gpu_error::AnyGPUError;
+use super::gpu_external_texture::GPUExternalTexture;
 use super::gpu_pipeline_layout::GPUPipelineLayout;
 use super::gpu_query_set::GPUQuerySet;
 use super::gpu_sampler::GPUSampler;
 use super::gpu_shader_module::GPUShaderModule;
 use super::gpu_texture::GPUTexture;
 use super::gpu_texture_view::GPUTextureView;
-use crate::bindings::conversions::UsvString;
+use crate::bindings::conversions::{CppInterface, UsvString};
 use crate::bindings::interface::Ref;
 use crate::dom::event::EventInit;
 use crate::html::predefined_color_space::PredefinedColorSpace;
+use crate::web_codecs::video_frame::VideoFrame;
 use crate::web_gl::web_gl_rendering_context_overloads::TexImageSource;
 
 /// https://gpuweb.github.io/gpuweb/#enumdef-gpufeaturename
@@ -1036,6 +1038,7 @@ pub(crate) struct GPUBindGroupLayoutDescriptor {
 pub(crate) struct GPUBindGroupLayoutEntry {
     pub(crate) binding: u32,
     pub(crate) buffer: Option<GPUBufferBindingLayout>,
+    pub(crate) external_texture: Option<GPUExternalTextureBindingLayout>,
     pub(crate) sampler: Option<GPUSamplerBindingLayout>,
     pub(crate) storage_texture: Option<GPUStorageTextureBindingLayout>,
     pub(crate) texture: Option<GPUTextureBindingLayout>,
@@ -1073,6 +1076,16 @@ pub(crate) struct GPUBindGroupDescriptor<'vm> {
     pub(crate) parent: GPUObjectDescriptorBase,
     pub(crate) entries: MarkedVec<'vm, GPUBindGroupEntry>,
     pub(crate) layout: Ref<GPUBindGroupLayout>,
+}
+
+/// https://gpuweb.github.io/gpuweb/#dictdef-gpuexternaltexturebindinglayout
+pub(crate) struct GPUExternalTextureBindingLayout {}
+
+/// https://gpuweb.github.io/gpuweb/#dictdef-gpuexternaltexturedescriptor
+pub(crate) struct GPUExternalTextureDescriptor {
+    pub(crate) parent: GPUObjectDescriptorBase,
+    pub(crate) color_space: PredefinedColorSpace,
+    pub(crate) source: HTMLVideoElementOrVideoFrame,
 }
 
 /// https://gpuweb.github.io/gpuweb/#dictdef-gpubindgroupentry
@@ -1428,6 +1441,7 @@ pub(crate) enum GPUBindingResource {
     GPUTextureView(Ref<GPUTextureView>),
     GPUBuffer(Ref<GPUBuffer>),
     GPUBufferBinding(GPUBufferBinding),
+    GPUExternalTexture(Ref<GPUExternalTexture>),
 }
 
 /// https://gpuweb.github.io/gpuweb/#typedefdef-gpucolor
@@ -1460,6 +1474,12 @@ pub(crate) enum GPUExtent3D {
 pub(crate) enum GPUPipelineLayoutOrGPUAutoLayoutMode {
     GPUPipelineLayout(Ref<GPUPipelineLayout>),
     GPUAutoLayoutMode(#[gc(untraced)] GPUAutoLayoutMode),
+}
+
+/// (HTMLVideoElement or VideoFrame)
+pub(crate) enum HTMLVideoElementOrVideoFrame {
+    HTMLVideoElement(CppInterface),
+    VideoFrame(Ref<VideoFrame>),
 }
 
 /// (GPUTexture or GPUTextureView)

@@ -12,9 +12,10 @@ use core::ptr::NonNull;
 use std::rc::Rc;
 
 use ak::{Utf16String, Utf16StringUnits};
+use libcompositing_rust::display_list::canvas_2d::Compositing;
 use libcompositing_rust::display_list::canvas_2d_recorder::{AlphaType, ColorSpace, MAX_CANVAS_AREA};
 use libgfx_rust::image_frame::ImageFrameHandle;
-use libgfx_rust::{IntRect, IntSize};
+use libgfx_rust::{Color, FloatRect, IntRect, IntSize, ScalingMode};
 use libjs_rust::api::{Gc, Realm, Trace, Vm};
 
 use crate::bindings::environment_settings_object::{CppEnvironmentSettingsObject, settings_object_of_realm};
@@ -27,6 +28,7 @@ use crate::bindings::{Exception, WebIdlResult};
 use crate::canvas_2d::canvas::Canvas as Canvas2D;
 use crate::canvas_2d::exports::create_offscreen_context;
 use crate::file_api::blob::Blob;
+use crate::html::canvas_rendering_context2d_settings::{CanvasColorType, CanvasRenderingContext2DSettings};
 use crate::html::html_canvas_element::{RenderingContextSettingsType, convert_rendering_context_options};
 use crate::html::image_bitmap::ImageBitmap;
 use crate::html::offscreen_canvas_base::OffscreenRenderingContext;
@@ -35,6 +37,7 @@ use crate::html::predefined_color_space::PredefinedColorSpace;
 use crate::web_gl::canvas::Canvas as WebGLCanvas;
 use crate::web_gl::exports::create_context;
 use crate::web_gl::state::{ContextRef, WebGLVersion, drawing_buffer_dimension};
+use crate::web_gpu::gpu_canvas_context::GPUCanvasContext;
 
 unsafe extern "C" {
     /// A Gfx::DecodedImageFrame of transparent black pixels of the size, in sRGB, allocated with new for the caller to
@@ -170,6 +173,7 @@ pub(crate) struct PlaceholderLink {
 enum Context {
     TwoD(Ref<OffscreenCanvasRenderingContext2D>),
     WebGL(ContextRef),
+    WebGPU(Ref<GPUCanvasContext>),
 }
 
 /// https://html.spec.whatwg.org/multipage/canvas.html#offscreencanvas
@@ -183,6 +187,8 @@ pub(crate) struct OffscreenCanvas {
     environment_realm: Gc<Realm>,
     /// The rendering context, which is the context mode of the OffscreenCanvas unless it is none or detached.
     context: Cell<Option<Context>>,
+    /// What the Compositor has the picture of a WebGPU context in, once there is one for the placeholder.
+    surface: Cell<Option<Ref<OffscreenCanvasRenderingContext2D>>>,
     /// The dimensions of the bitmap.
     #[gc(untraced)]
     width: Cell<u64>,
@@ -233,6 +239,7 @@ impl OffscreenCanvas {
             realm,
             environment_realm,
             context: Cell::new(None),
+            surface: Cell::new(None),
             width: Cell::new(width),
             height: Cell::new(height),
             placeholder_link: Cell::new(None),
@@ -338,6 +345,12 @@ impl OffscreenCanvas {
                 drawing_buffer_dimension(size.width),
                 drawing_buffer_dimension(size.height),
             ),
+            Some(Context::WebGPU(context)) => {
+                if let Some(surface) = this.surface.get() {
+                    surface.set_size(size);
+                }
+                context.canvas_size_changed();
+            }
             None => return,
         }
         Self::did_change_canvas_content(this);
@@ -394,6 +407,13 @@ impl OffscreenCanvas {
                 this.context.set(Some(Context::WebGL(context)));
                 Context::WebGL(context)
             }
+            (None, OffscreenRenderingContextId::Webgpu) => {
+                let context = allocate(vm, |defer_gc| {
+                    GPUCanvasContext::new(defer_gc, WebGLCanvas::Offscreen(*this))
+                });
+                this.context.set(Some(Context::WebGPU(context)));
+                Context::WebGPU(context)
+            }
             (Some(context), _) => context,
             (None, _) => return Ok(None),
         };
@@ -406,6 +426,9 @@ impl OffscreenCanvas {
             }
             (Context::WebGL(ContextRef::WebGL2(context)), OffscreenRenderingContextId::Webgl2) => {
                 Some(OffscreenRenderingContext::WebGL2RenderingContext(context))
+            }
+            (Context::WebGPU(context), OffscreenRenderingContextId::Webgpu) => {
+                Some(OffscreenRenderingContext::GPUCanvasContext(context))
             }
             _ => None,
         })
@@ -452,6 +475,10 @@ impl OffscreenCanvas {
                     .state()
                     .proxy
                     .read_back_drawing_buffer(0, 0, size.width, size.height)
+            }
+            Some(Context::WebGPU(context)) => {
+                GPUCanvasContext::bring_up_to_date(context, Vm::of_this_thread());
+                context.picture().or_else(|| transparent_frame(size))
             }
             None => transparent_frame(size),
         }
@@ -614,7 +641,13 @@ impl OffscreenCanvas {
 
         // 3. Let image be a newly created ImageBitmap object that references the same underlying bitmap data as this
         //    OffscreenCanvas object's bitmap.
-        let image = ImageBitmap::create(cx.vm(), self.get_frame_from_surface());
+        let frame = match context {
+            Context::WebGPU(context) => {
+                GPUCanvasContext::take_picture(context, cx.vm()).or_else(|| transparent_frame(self.bitmap_size()))
+            }
+            _ => self.get_frame_from_surface(),
+        };
+        let image = ImageBitmap::create(cx.vm(), frame);
         // NB: The bitmap data that image references keeps the origin-clean flag of this OffscreenCanvas object's
         //     bitmap.
         image.set_origin_clean(self.is_origin_clean());
@@ -625,6 +658,7 @@ impl OffscreenCanvas {
         match context {
             Context::TwoD(context) => context.replace_bitmap_with_cleared_bitmap(),
             Context::WebGL(context) => context.state().proxy.clear_drawing_buffer(),
+            Context::WebGPU(_) => {}
         }
 
         // 5. Return image.
@@ -648,9 +682,9 @@ impl OffscreenCanvas {
     /// Commits the frame of the OffscreenCanvas to its placeholder canvas element.
     pub(crate) fn commit_to_placeholder(&self) {
         self.placeholder_commit_is_pending.set(false);
-        let Some(link) = self.placeholder_link.get() else {
+        if self.placeholder_link.get().is_none() {
             return;
-        };
+        }
 
         let source_canvas_id = match self.context.get() {
             Some(Context::TwoD(context)) => {
@@ -668,9 +702,67 @@ impl OffscreenCanvas {
                     state.proxy.canvas_id()
                 }
             }
+            Some(Context::WebGPU(context)) => {
+                // NB: The picture comes from another process, and is committed once it is there.
+                GPUCanvasContext::update_the_rendering(context, Vm::of_this_thread());
+                return;
+            }
             None => None,
         };
+        self.commit_canvas(source_canvas_id, matches!(self.context.get(), Some(Context::TwoD(_))));
+    }
 
+    /// Commits the new picture of the WebGPU context, or a transparent one, to the placeholder canvas element.
+    pub(crate) fn commit_picture(this: Ref<Self>, picture: Option<ImageFrameHandle>) {
+        if this.placeholder_link.get().is_none() {
+            return;
+        }
+        let Some(picture) = picture else {
+            this.commit_canvas(None, false);
+            return;
+        };
+        let surface = this.surface.get().unwrap_or_else(|| {
+            // FIXME: Keep the colors of a canvas that is in Display P3.
+            let settings = CanvasRenderingContext2DSettings {
+                alpha: true,
+                desynchronized: false,
+                color_space: PredefinedColorSpace::Srgb,
+                color_type: CanvasColorType::Unorm8,
+                will_read_frequently: false,
+            };
+            let surface = create_offscreen_context(
+                Vm::of_this_thread(),
+                Canvas2D::Offscreen(this),
+                settings,
+                this.bitmap_size(),
+            );
+            this.surface.set(Some(surface));
+            surface
+        });
+        surface.ensure_backing_storage();
+        surface.record_if_ready(|recorder| {
+            #[allow(clippy::cast_precision_loss, reason = "a canvas is not that large")]
+            let rect = |size: IntSize| FloatRect::new(0.0, 0.0, size.width as f32, size.height as f32);
+            recorder.clear_canvas(Color::TRANSPARENT);
+            recorder.draw_image_frame(
+                &picture,
+                rect(this.bitmap_size()),
+                rect(IntSize {
+                    width: picture.width(),
+                    height: picture.height(),
+                }),
+                ScalingMode::None,
+                &Compositing::default(),
+            );
+        });
+        surface.prepare_for_compositing();
+        this.commit_canvas(surface.canvas_id().map(|canvas_id| canvas_id.0), true);
+    }
+
+    fn commit_canvas(&self, source_canvas_id: Option<u64>, flush_canvas_2d_stream: bool) {
+        let Some(link) = self.placeholder_link.get() else {
+            return;
+        };
         let clamp_dimension = |dimension: u64| i32::try_from(dimension).unwrap_or(i32::MAX);
         let settings_object = self.environment_settings_object();
         // SAFETY: The settings object is live.
@@ -678,7 +770,7 @@ impl OffscreenCanvas {
             web_offscreen_canvas_commit_to_placeholder_canvas(
                 settings_object.as_ptr(),
                 link,
-                matches!(self.context.get(), Some(Context::TwoD(_))),
+                flush_canvas_2d_stream,
                 source_canvas_id.is_some(),
                 source_canvas_id.unwrap_or(0),
                 clamp_dimension(self.width.get()),

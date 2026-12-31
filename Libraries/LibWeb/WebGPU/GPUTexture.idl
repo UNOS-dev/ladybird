@@ -1,5 +1,5 @@
 // https://gpuweb.github.io/gpuweb/#gputexture
-[Exposed=Window, SecureContext, ImplementedIn=Rust]
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
 interface GPUTexture {
     GPUTextureView createView(optional GPUTextureViewDescriptor descriptor = {});
     undefined destroy();

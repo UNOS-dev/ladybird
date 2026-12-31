@@ -28,6 +28,7 @@ use crate::bindings::conversions::UsvString;
 use crate::bindings::interface::{Ref, Wrappable};
 use crate::bindings::world::BrandedCallContext;
 use crate::compositor_connection::SharedBuffer;
+use crate::html::offscreen_canvas::OffscreenCanvas;
 use crate::html::predefined_color_space::PredefinedColorSpace;
 use crate::web_gl::canvas::Canvas;
 use crate::web_gl::web_gl_rendering_context_base::HTMLCanvasElementOrOffscreenCanvas;
@@ -229,9 +230,10 @@ impl GPUCanvasContext {
 
     fn set_picture(&self, picture: Option<ImageFrameHandle>) {
         self.picture.replace(picture);
-        if let Canvas::Element { host, .. } = self.canvas {
+        match self.canvas {
             // SAFETY: The host is the canvas, which the context keeps alive.
-            unsafe { web_gpu_canvas_picture_changed(host.as_ptr()) };
+            Canvas::Element { host, .. } => unsafe { web_gpu_canvas_picture_changed(host.as_ptr()) },
+            Canvas::Offscreen(canvas) => OffscreenCanvas::commit_picture(canvas, self.picture()),
         }
     }
 
@@ -327,6 +329,22 @@ impl GPUCanvasContext {
         if let (Some(last), Some(client)) = (last, client) {
             client.wait_for_picture(last);
         }
+    }
+
+    /// What the canvas shows, or none while it is transparent.
+    pub(crate) fn picture(&self) -> Option<ImageFrameHandle> {
+        self.picture.borrow().clone()
+    }
+
+    /// Takes what the canvas shows, which leaves it transparent, for transferToImageBitmap().
+    pub(crate) fn take_picture(this: Ref<Self>, vm: &Vm) -> Option<ImageFrameHandle> {
+        Self::bring_up_to_date(this, vm);
+        let picture = this.picture();
+        this.replace_drawing_buffer();
+        // NB: Nothing shows the page of a canvas without a placeholder, so this can't wait for that.
+        this.is_cleared.set(false);
+        this.set_picture(None);
+        picture
     }
 
     /// The picture as a Gfx::DecodedImageFrame, which stays valid until the canvas has another one, or null.

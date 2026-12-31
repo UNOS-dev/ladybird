@@ -1,6 +1,9 @@
 // https://html.spec.whatwg.org/multipage/workers.html#workernavigator
 [Exposed=Worker, ImplementedIn=Rust]
 interface WorkerNavigator {
+    // https://gpuweb.github.io/gpuweb/#navigator-gpu
+    [SecureContext, SameObject] readonly attribute GPU gpu;
+
     // https://wicg.github.io/ua-client-hints/#navigatorua
     [SecureContext, SameObject] readonly attribute NavigatorUAData userAgentData;
 

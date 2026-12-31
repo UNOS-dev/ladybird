@@ -84,6 +84,7 @@ public:
     virtual void did_request_extension_resource(URL::URL url, ByteString method, Optional<URL::URL> url_that_redirected, ByteString web_request_type, i32 request_id) override;
     virtual Messages::WebWorkerClient::DidRequestPermissionSnapshotResponse did_request_permission_snapshot(URL::Origin top_level_origin) override;
     virtual void request_media_server_connection() override;
+    virtual Messages::WebWorkerClient::RequestWebGpuConnectionResponse request_web_gpu_connection() override;
     virtual Messages::WebWorkerClient::RequestImageDecoderConnectionResponse request_image_decoder_connection() override;
     virtual void did_release_image_decoder() override;
     virtual void request_compositor_connection() override;
@@ -134,6 +135,8 @@ private:
     u64 m_host_child_id { 0 };
     WeakPtr<WebContentClient> m_host;
     Optional<u64> m_image_decoder_client_generation;
+    Vector<MonotonicTime> m_web_gpu_launch_times;
+    Optional<u64> m_web_gpu_child_id;
     Web::HTML::WorkerAgentId m_agent_id { 0 };
     ResourceRequesterID m_resource_requester_id { next_resource_requester_id() };
     Web::HTML::AgentType m_agent_type;

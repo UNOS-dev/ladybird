@@ -313,6 +313,15 @@ pub(super) fn layout_entry(
             view_dimension: texture.view_dimension.into(),
         });
     }
+    if entry.external_texture.is_some() {
+        // NB: The picture of an external texture is copied into a texture of one plane, which the server's shaders take
+        //     for it.
+        types.push(wgt::BindingType::Texture {
+            sample_type: wgt::TextureSampleType::Float { filterable: true },
+            view_dimension: wgt::TextureViewDimension::D2,
+            multisampled: false,
+        });
+    }
     let (Some(ty), true) = (types.first(), types.len() == 1) else {
         return Ok(Err("An entry of a bind group layout must say one type of binding"));
     };
@@ -341,6 +350,9 @@ pub(super) fn group_entry(entry: &GPUBindGroupEntry, kept: &mut Kept) -> BindGro
         }
         GPUBindingResource::GPUTexture(texture) => {
             BindingResource::TextureView(view(GPUTextureOrGPUTextureView::GPUTexture(*texture), kept))
+        }
+        GPUBindingResource::GPUExternalTexture(texture) => {
+            BindingResource::TextureView(view(GPUTextureOrGPUTextureView::GPUTexture(texture.texture()), kept))
         }
         GPUBindingResource::GPUTextureView(texture_view) => {
             BindingResource::TextureView(view(GPUTextureOrGPUTextureView::GPUTextureView(*texture_view), kept))

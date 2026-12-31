@@ -356,6 +356,21 @@ void WebWorkerClient::request_media_server_connection()
     });
 }
 
+Messages::WebWorkerClient::RequestWebGpuConnectionResponse WebWorkerClient::request_web_gpu_connection()
+{
+    if (!may_launch_another_helper(m_web_gpu_launch_times)) {
+        warnln("Not launching another WebGPU process for a worker of WebContent {}", child_id());
+        return OptionalNone {};
+    }
+
+    auto handle = launch_web_gpu_process(child_id(), is_private(), m_web_gpu_child_id);
+    if (handle.is_error()) {
+        warnln("Unable to launch a WebGPU process: {}", handle.error());
+        return OptionalNone {};
+    }
+    return handle.release_value();
+}
+
 Messages::WebWorkerClient::RequestImageDecoderConnectionResponse WebWorkerClient::request_image_decoder_connection()
 {
     // NB: A thread is part of its process, and what the decoder of a process may see goes by all that the process hosts.

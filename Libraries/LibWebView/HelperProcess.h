@@ -66,8 +66,13 @@ WEBVIEW_API void apply_dns_settings(Requests::RequestControlClient&);
 // Launches an ImageDecoder, which is listed with the given site, or with the given process if it serves no site.
 WEBVIEW_API ErrorOr<NonnullRefPtr<ImageDecoderControlClient>> launch_image_decoder_process(u64 owner_child_id, IsPrivate, Optional<Utf16String> const& site);
 
-// Likewise for the process that owns the graphics devices of the given renderer's pages.
-WEBVIEW_API ErrorOr<IPC::TransportHandle> launch_web_gpu_process(WebContentClient&);
+// A renderer asks again whenever its helper dies, so a helper that keeps crashing, or a renderer that keeps asking, would
+// otherwise have us spawn processes in a loop.
+bool may_launch_another_helper(Vector<MonotonicTime>& launch_times);
+
+// Launches a process that owns the graphics devices of one page or worker, which talks to it over the returned handle, in
+// place of the one with the child ID. The process exits once the other end of the transport is gone.
+WEBVIEW_API ErrorOr<IPC::TransportHandle> launch_web_gpu_process(u64 owner_child_id, IsPrivate, Optional<u64>& child_id);
 
 // Launches a WebRTCClient that serves the given renderer alone, which talks to it over the returned handle, and ends any
 // helper the renderer had before. The helper exits once that renderer's end of the transport is gone.

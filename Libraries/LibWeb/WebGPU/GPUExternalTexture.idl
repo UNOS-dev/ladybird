@@ -1,0 +1,6 @@
+// https://gpuweb.github.io/gpuweb/#gpuexternaltexture
+[Exposed=(Window,Worker), SecureContext, ImplementedIn=Rust]
+interface GPUExternalTexture {
+};
+
+GPUExternalTexture includes GPUObjectBase;

@@ -27,6 +27,7 @@ pub(crate) mod gpu_compute_pipeline;
 pub(crate) mod gpu_device;
 pub(crate) mod gpu_device_lost_info;
 pub(crate) mod gpu_error;
+pub(crate) mod gpu_external_texture;
 pub(crate) mod gpu_internal_error;
 pub(crate) mod gpu_out_of_memory_error;
 pub(crate) mod gpu_pipeline_error;

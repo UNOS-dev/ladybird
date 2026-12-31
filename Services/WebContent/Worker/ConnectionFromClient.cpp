@@ -38,6 +38,7 @@
 #include <LibWeb/ServiceWorker/CacheStorage.h>
 #include <LibWeb/ServiceWorker/HandleFetch.h>
 #include <LibWeb/ServiceWorker/ServiceWorkerContainer.h>
+#include <LibWeb/WebGPU/TransportFactory.h>
 #include <LibWeb/WebRTC/RTCRtpScriptTransformer.h>
 #include <LibWeb/WebRTC/RTCTransformEvent.h>
 #include <WebContent/Worker/ConnectionFromClient.h>
@@ -91,6 +92,14 @@ ErrorOr<IPC::TransportHandle> ConnectionFromClient::request_media_server_transpo
 void ConnectionFromClient::media_server_connection_ready(Optional<IPC::TransportHandle>)
 {
     dbgln("The Browser connected a media server that nothing is waiting for");
+}
+
+ErrorOr<IPC::TransportHandle> ConnectionFromClient::request_web_gpu_transport_handle()
+{
+    auto response = send_sync_but_allow_failure<Messages::WebWorkerClient::RequestWebGpuConnection>();
+    if (!response || !response->handle().has_value())
+        return Error::from_string_literal("The Browser did not connect a WebGPU process");
+    return response->take_handle().release_value();
 }
 
 ErrorOr<NonnullOwnPtr<IPC::Transport>> ConnectionFromClient::request_image_decoder_transport()
@@ -232,6 +241,10 @@ void ConnectionFromClient::set_up_agent_services()
         return request_media_server_transport_handle();
     });
 
+    Web::WebGPU::set_transport_factory([this] {
+        return request_web_gpu_transport_handle();
+    });
+
     // Many workers never decode an image, so the Browser connects this one to a decoder when it first has one to decode.
     Web::Platform::ImageCodecPlugin::install(*new Web::Platform::RemoteImageCodecPlugin(
         [this] -> ErrorOr<NonnullRefPtr<ImageDecoderClient::Client>> {
@@ -244,6 +257,7 @@ void ConnectionFromClient::shut_down_agent()
 {
     release_agent_state();
     MediaClient::Client::set_transport_factory(nullptr);
+    Web::WebGPU::set_transport_factory(nullptr);
     Web::Bindings::shut_down_agent();
     finish_shutdown();
 }

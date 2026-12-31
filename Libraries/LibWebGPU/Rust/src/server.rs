@@ -25,6 +25,7 @@ use wgpu_core::resource::BufferMapOperation;
 use wgpu_types as wgt;
 use wgpu_types::error::{ErrorType, WebGpuError};
 
+use crate::external_textures::replace_external_textures;
 use crate::messages::{
     Adapter, Answer, Bytes, Command, CompilerMessage, ErrorKind, Message, Object, PassCommand, Pipeline, Request,
 };
@@ -454,7 +455,8 @@ impl Worker {
                     label,
                     runtime_checks: wgt::ShaderRuntimeChecks::checked(),
                 };
-                let source = ShaderModuleSource::Wgsl(code.as_str().into());
+                let code = replace_external_textures(&code);
+                let source = ShaderModuleSource::Wgsl(code.as_ref().into());
                 let (_, error) = global.device_create_shader_module(device, &description, source, Some(module));
                 let said = error.as_ref().map(|error| compiler_message(error, &code));
                 (self.answer)(Answer::CompilerSaid(request, said.into_iter().collect()));

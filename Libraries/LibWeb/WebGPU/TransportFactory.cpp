@@ -10,11 +10,16 @@
 
 namespace Web::WebGPU {
 
-static NeverDestroyed<TransportFactory> s_transport_factory;
+// A connection serves the thread that made it, so each agent has one of its own.
+static thread_local NeverDestroyed<TransportFactory> s_transport_factory;
+
+extern "C" void web_gpu_forget_client_of_this_thread();
 
 void set_transport_factory(TransportFactory factory)
 {
     *s_transport_factory = move(factory);
+    if (!*s_transport_factory)
+        web_gpu_forget_client_of_this_thread();
 }
 
 // Hands the transport to receive() before returning, or nothing if the Browser launched no process.

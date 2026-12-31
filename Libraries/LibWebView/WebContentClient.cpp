@@ -2175,19 +2175,6 @@ Messages::WebContentClient::RequestCameraServerConnectionResponse WebContentClie
     return handle.release_value();
 }
 
-// A renderer asks again whenever its helper dies, so a helper that keeps crashing, or a renderer that keeps asking, would
-// otherwise have us spawn processes in a loop.
-static bool may_launch_another_helper(Vector<MonotonicTime>& launch_times)
-{
-    static constexpr size_t MAX_LAUNCHES_PER_MINUTE = 5;
-    auto now = MonotonicTime::now_coarse();
-    launch_times.remove_all_matching([&](auto launch_time) { return now - launch_time >= AK::Duration::from_seconds(60); });
-    if (launch_times.size() >= MAX_LAUNCHES_PER_MINUTE)
-        return false;
-    launch_times.append(now);
-    return true;
-}
-
 Messages::WebContentClient::RequestWebrtcClientConnectionResponse WebContentClient::request_webrtc_client_connection()
 {
     if (!may_launch_another_helper(m_webrtc_client_launch_times)) {
@@ -2210,7 +2197,7 @@ Messages::WebContentClient::RequestWebGpuConnectionResponse WebContentClient::re
         return OptionalNone {};
     }
 
-    auto handle = launch_web_gpu_process(*this);
+    auto handle = launch_web_gpu_process(child_id(), is_private(), m_web_gpu_child_id);
     if (handle.is_error()) {
         warnln("Unable to launch a WebGPU process: {}", handle.error());
         return OptionalNone {};

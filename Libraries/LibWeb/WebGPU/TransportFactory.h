@@ -13,10 +13,10 @@
 
 namespace Web::WebGPU {
 
-// Asks the Browser for a new process that owns the graphics devices of this process's pages.
+// Asks the Browser for a new process that owns the graphics devices of this agent.
 using TransportFactory = Function<ErrorOr<IPC::TransportHandle>()>;
 
-// Called once, on the main thread.
+// For the agent of this thread. An agent that goes away sets none, which ends its process.
 WEB_API void set_transport_factory(TransportFactory);
 
 }

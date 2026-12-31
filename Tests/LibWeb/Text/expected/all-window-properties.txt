@@ -220,6 +220,7 @@ GPUComputePipeline
 GPUDevice
 GPUDeviceLostInfo
 GPUError
+GPUExternalTexture
 GPUInternalError
 GPUMapMode
 GPUOutOfMemoryError

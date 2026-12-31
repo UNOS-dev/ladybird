@@ -476,6 +476,12 @@ pub extern "C" fn web_image_bitmap_rendering_context_alpha(context: &InterfaceCe
     context.object::<ImageBitmapRenderingContext>().alpha()
 }
 
+/// The agent of this thread goes away, or has no use for WebGPU any more.
+#[unsafe(no_mangle)]
+pub extern "C" fn web_gpu_forget_client_of_this_thread() {
+    libwebgpu_rust::client::Client::forget_client_of_this_thread();
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn web_gpu_canvas_context_picture(context: &InterfaceCell) -> *const c_void {
     context.object::<GPUCanvasContext>().raw_picture()

@@ -34,7 +34,7 @@ Ladybird uses a multi-process architecture to improve stability and security in 
 | **MediaServer** | `ladybird-media` | One per renderer | When the renderer first needs one |
 | **AudioServer** | `ladybird-audio` | One per renderer | When the renderer first needs one |
 | **CameraServer** | `ladybird-camera` | One per renderer | When a page of the renderer first looks for a camera |
-| **WebGPU** | `ladybird-webgpu` | One per renderer | When a page of the renderer first asks for a WebGPU adapter |
+| **WebGPU** | `ladybird-webgpu` | One per page process and per worker | When the page or the worker first asks for a WebGPU adapter |
 | **VideoDecoderServer** | `ladybird-video` | One per MediaServer | When its **MediaServer** asks for one |
 | **WebRTCClient** | `ladybird-webrtc` | One per **WebContent** process | When the renderer first needs one |
 
@@ -94,7 +94,7 @@ A decoder sees the images of every process it serves, so a malicious image that 
 
 ### Process: WebGPU
 
-This process has the graphics devices that the pages of a renderer make with WebGPU. The renderer sends it what the pages make and draw, as the messages of **LibWebGPU**, and does not wait for an answer unless a page asks for one. It checks all of it with wgpu, which turns the shaders of a page into ones that cannot read past their buffers. The picture of a canvas comes back in memory that the two share, and the renderer hands it to the **Compositor** as an image.
+This process has the graphics devices that the pages of a renderer, or one worker, make with WebGPU. The renderer sends it what they make and draw, as the messages of **LibWebGPU**, and does not wait for an answer unless a page asks for one. It checks all of it with wgpu, which turns the shaders of a page into ones that cannot read past their buffers. The picture of a canvas comes back in memory that the two share, and the renderer hands it to the **Compositor** as an image.
 
 What a page has a device do cannot be stopped, and a driver can crash on it. So the work of pages stays out of the **Compositor**, and if this process ends, the pages of its renderer lose their devices and can ask for new ones.
 

@@ -455,6 +455,7 @@ private:
     // When this process last got a WebRTCClient, and a WebGPU process, so that it can't make us spawn them in a loop.
     Vector<MonotonicTime> m_webrtc_client_launch_times;
     Vector<MonotonicTime> m_web_gpu_launch_times;
+    Optional<u64> m_web_gpu_child_id;
 
     static HashTable<WebContentClient*>& clients();
 };

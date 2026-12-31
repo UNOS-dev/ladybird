@@ -303,6 +303,7 @@ dictionary GPUBindGroupLayoutEntry {
     GPUSamplerBindingLayout sampler;
     GPUTextureBindingLayout texture;
     GPUStorageTextureBindingLayout storageTexture;
+    GPUExternalTextureBindingLayout externalTexture;
 };
 
 // https://gpuweb.github.io/gpuweb/#typedefdef-gpushaderstageflags
@@ -370,8 +371,18 @@ dictionary GPUBindGroupDescriptor : GPUObjectDescriptorBase {
     required sequence<GPUBindGroupEntry> entries;
 };
 
+// https://gpuweb.github.io/gpuweb/#dictdef-gpuexternaltexturebindinglayout
+dictionary GPUExternalTextureBindingLayout {
+};
+
+// https://gpuweb.github.io/gpuweb/#dictdef-gpuexternaltexturedescriptor
+dictionary GPUExternalTextureDescriptor : GPUObjectDescriptorBase {
+    required (HTMLVideoElement or VideoFrame) source;
+    PredefinedColorSpace colorSpace = "srgb";
+};
+
 // https://gpuweb.github.io/gpuweb/#typedefdef-gpubindingresource
-typedef (GPUSampler or GPUTexture or GPUTextureView or GPUBuffer or GPUBufferBinding) GPUBindingResource;
+typedef (GPUSampler or GPUTexture or GPUTextureView or GPUBuffer or GPUBufferBinding or GPUExternalTexture) GPUBindingResource;
 
 // https://gpuweb.github.io/gpuweb/#dictdef-gpubindgroupentry
 dictionary GPUBindGroupEntry {

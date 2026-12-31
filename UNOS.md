@@ -68,10 +68,11 @@ libraries too. It works for ARM64 and x86-64 Linux.
   by picture with `VideoDecoder` and `AudioDecoder`, draw a `VideoFrame` to a canvas or to WebGL, and hand frames, sound
   and chunks to workers. The media server decodes, as it does for films. The encoders are not there yet, and
   `VideoEncoder` and `AudioEncoder` do not exist, so pages can tell.
-- **WebGPU.** Pages can compute and draw with `navigator.gpu`, on canvases of the page. Each renderer has a process of its
-  own for it, `ladybird-webgpu`, which runs wgpu on the Vulkan driver of the system. Pictures come back through memory,
-  so big canvases cost more than they do with WebGL. Not there yet: workers, `OffscreenCanvas`, video as a texture
-  without a copy, and colors beyond sRGB. `LADYBIRD_WEBGPU_DRIVER_FILES` names a Vulkan driver for this process alone.
+- **WebGPU.** Pages can compute and draw with `navigator.gpu`, on canvases of the page and on
+  `OffscreenCanvas`, in the page and in workers. Each page and each worker that asks has a process of its own for it,
+  `ladybird-webgpu`, which runs wgpu on the Vulkan driver of the system. Pictures come back through memory, so big
+  canvases cost more than they do with WebGL, and a film that a page takes as a texture is copied for every frame. Not
+  there yet: films without a copy, and colors beyond sRGB. `LADYBIRD_WEBGPU_DRIVER_FILES` names a Vulkan driver for this process alone.
 
 ## Where the Rust work stands
 

@@ -52,8 +52,18 @@ libraries too. It works for ARM64 and x86-64 Linux.
   finger that moves away from where it began is a drag or a scroll, and no longer clicks what was under it.
   Where the window's program says that the screen takes fingers, style sheets hear of a finger instead of a mouse.
 - **Name and version.** `navigator.userAgentData` answers pages that ask for the browser's name, version and kind of
-  computer that way, with what the User-Agent header says. A window that is taller than wide is upright to
-  `screen.orientation`.
+  computer that way, with what the User-Agent header says. A window that is at least as tall as wide is upright to
+  `screen.orientation`, as it is to style sheets, and pages hear when that changes. Letters such as é in a name for the
+  User-Agent header read the same in `navigator.userAgent`.
+- **No word about cameras before the person agrees.** Any page could learn whether a camera or a microphone is attached,
+  and asking started the program that watches cameras. Until the person agrees, every page now sees one nameless camera
+  and one nameless microphone, and a request asks the person before it says that there is none. A request that nobody
+  has agreed to yet no longer waits for the page to have focus, so a page that is refused hears so at once.
+- **Animated page transitions.** `document.startViewTransition()` shows the old and the new state of a page as pictures
+  that glide and fade into each other, and style sheets can change how. Each picture is taken once, when the animation
+  starts. Transition types and transitions between pages are not there yet.
+- **The share button.** `navigator.share()` and `navigator.canShare()` hand text and links to the window's program, which
+  asks the person where they should go. Files are not taken yet.
 
 ## Where the Rust work stands
 

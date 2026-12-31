@@ -3268,7 +3268,10 @@ void Element::set_associated_shadow_host_pseudo_element(CSS::PseudoElement type)
     auto& shadow_root = as<ShadowRoot>(root);
     VERIFY(shadow_root.host());
 
-    shadow_root.host()->register_element_reference_pseudo_element(type, *this);
+    // NB: The view transition pseudo-elements are found in their tree, see ViewTransition.cpp: there are as many of a type as
+    //     there are names, and all go as their transition ends.
+    if (!first_is_one_of(type, CSS::PseudoElement::ViewTransition, CSS::PseudoElement::ViewTransitionGroup, CSS::PseudoElement::ViewTransitionImagePair, CSS::PseudoElement::ViewTransitionOld, CSS::PseudoElement::ViewTransitionNew))
+        shadow_root.host()->register_element_reference_pseudo_element(type, *this);
 
     ensure_element_rare_data().associated_shadow_host_pseudo_element = type;
     CSS::StyleEngineFFI::style_engine_record_element_facts(this, CSS::StyleEngineFFI::ELEMENT_FACTS_ALL);

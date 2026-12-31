@@ -86,6 +86,12 @@ WebIDL::UnsignedLong HTMLCanvasElement::height() const
     return DOM::RustFFI::rust_html_canvas_height(this);
 }
 
+void HTMLCanvasElement::set_view_transition_picture(ViewTransitionPicture picture)
+{
+    m_view_transition_picture = move(picture);
+    Painting::push_canvas_paint_facts(*this);
+}
+
 void HTMLCanvasElement::reset_context_to_default_state()
 {
     m_context.visit(

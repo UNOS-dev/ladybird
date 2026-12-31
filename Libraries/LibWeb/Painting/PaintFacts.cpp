@@ -48,6 +48,21 @@ void push_form_control_paint_facts(HTML::HTMLInputElement& input)
 
 static void queue_canvas_paint_facts(HTML::HTMLCanvasElement const& canvas)
 {
+    if (auto const& picture = canvas.view_transition_picture(); picture.has_value()) {
+        Layout::RustFFI::FfiReplacedImagePaintFacts image_facts {};
+        image_facts.natural.width = picture->natural_size.width();
+        image_facts.natural.height = picture->natural_size.height();
+        image_facts.placement = picture->shown;
+        if (picture->frame.has_value()) {
+            image_facts.content.kind = Layout::RustFFI::FfiImageContentKind::Raster;
+            image_facts.content.frame = &*picture->frame;
+        }
+        queue_element_paint_facts(canvas, [&](auto* host, u32 element) {
+            Layout::RustFFI::render_state_set_element_image_paint_facts(host, element, image_facts);
+        });
+        return;
+    }
+
     // NB: The output bitmap of an ImageBitmapRenderingContext is painted as the image of the canvas.
     if (auto const* bitmap_renderer = canvas.canvas_bitmap_renderer_context()) {
         Layout::RustFFI::FfiReplacedImagePaintFacts image_facts {};

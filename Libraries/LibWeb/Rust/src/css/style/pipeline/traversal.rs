@@ -1211,9 +1211,25 @@ impl<'a> Scratch<'a> {
                 }
             });
         }
+        let mut target = super::PseudoElementTarget::of_kind(kind);
+        if super::super::publication::pseudo_kind::is_named_view_transition(kind) {
+            // The element has the view transition name of the pseudo-element as its ID.
+            if let Some(facts) = projection.facts(node) {
+                target.name = facts.id();
+            }
+            // https://drafts.csswg.org/css-view-transitions-1/#pseudo-root
+            // If a descendant pseudo of a pseudo-element root has no other siblings, then :only-child matches that
+            // pseudo.
+            let is_only_child = state
+                .element_sibling_position(node)
+                .is_some_and(|(count, _)| count == 1);
+            host_matches.retain(|matched| {
+                is_only_child || matched.pseudo_kind != kind || !index.entry_styles_only_child(matched.entry)
+            });
+        }
         if matched {
             self.cascade
-                .cascade_backing_element(state, context.index, node, &host_matches, kind);
+                .cascade_backing_element(state, context.index, node, &host_matches, target);
         }
         matched
     }

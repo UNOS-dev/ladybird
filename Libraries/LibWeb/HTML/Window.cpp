@@ -65,6 +65,7 @@
 #include <LibWeb/Painting/BoxViews.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
 #include <LibWeb/Selection/Selection.h>
+#include <LibWeb/ViewTransition/ViewTransition.h>
 #include <LibWeb/WebExtensions/ExtensionAPI.h>
 #include <LibWeb/WebIDL/AbstractOperations.h>
 #include <LibWeb/WebIDL/Promise.h>
@@ -1170,6 +1171,10 @@ GC::Ref<CSS::CSSStyleProperties> Window::get_computed_style(DOM::Element& elemen
             && element.is_document_element()
             && first_is_one_of(type.value().type(), CSS::PseudoElement::ViewTransitionGroup, CSS::PseudoElement::ViewTransitionImagePair, CSS::PseudoElement::ViewTransitionOld, CSS::PseudoElement::ViewTransitionNew)) {
             element.document().update_view_transition_pseudo_element_styles();
+        }
+        if (type.has_value() && element.is_document_element()) {
+            if (auto pseudo_element_of_transition = ViewTransition::element_of_pseudo_element(element, type.value().serialize()))
+                object = DOM::AbstractElement { *pseudo_element_of_transition };
         }
     }
 

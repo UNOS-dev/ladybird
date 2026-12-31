@@ -74,7 +74,7 @@ impl PreparedWebContentMessage {
                         message.display_list,
                         message.visual_context_tree,
                         message.scroll_offsets,
-                        None,
+                        message.inside_context,
                         mapper,
                     ),
                 )))

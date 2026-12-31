@@ -88,6 +88,9 @@ impl<S: SelectorSubject> SelectorEvaluator<S> {
             // The pseudo-classes written after an element-backed pseudo-element describe the element backing it,
             // which stands in the originating element's shadow tree.
             match pseudo_element {
+                // NB: The one pseudo-class a named view transition pseudo-element takes is :only-child. Several elements
+                //     back pseudo-elements of the kind, so the cascade of each asks it of that element.
+                CompoundTarget::Backed { kind } if super::publication::is_named_view_transition_kind(kind) => {}
                 CompoundTarget::Backed { kind } => {
                     let Some(backing) = self.subject.tree().backing_element_of(node, kind) else {
                         return Ok(false);

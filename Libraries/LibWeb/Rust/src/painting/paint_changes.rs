@@ -106,7 +106,7 @@ pub(crate) enum PaintChange {
     /// facts changed paints again.
     SetReplacedPaintFacts {
         target: MarkedBox,
-        facts: ReplacedPaintFacts,
+        facts: Box<ReplacedPaintFacts>,
     },
     /// Replaced content facts that later facts replace.
     SupersededReplacedPaintFacts,
@@ -232,7 +232,7 @@ impl PaintChange {
             Self::SetLayerImagePaintFacts { node, entries } => {
                 arena.set_layer_image_paint_facts(node, entries);
             }
-            Self::SetReplacedPaintFacts { target, facts } => arena.set_replaced_paint_facts(target, facts),
+            Self::SetReplacedPaintFacts { target, facts } => arena.set_replaced_paint_facts(target, *facts),
             Self::SupersededReplacedPaintFacts => {}
             Self::PublishImageMapAreas { node, areas } => arena.image_map_areas_mut().publish(node, areas),
             Self::NoteVisualContextBoxDirty { node, kind } => {
@@ -466,6 +466,7 @@ pub(crate) fn set_layer_image_paint_facts(
 }
 
 fn queue_replaced_paint_facts(host: &DocumentHost, target: MarkedBox, facts: ReplacedPaintFacts) {
+    let facts = Box::new(facts);
     queue(host, PaintChange::SetReplacedPaintFacts { target, facts });
 }
 
@@ -538,6 +539,7 @@ unsafe fn shown_image_paint_facts(element: &NodeCell) -> Option<ImagePaintFacts>
         content: unsafe { ImageContent::from_ffi(&content) },
         preserve_aspect_ratio_align,
         preserve_aspect_ratio_meet_or_slice,
+        placement: None,
     })
 }
 

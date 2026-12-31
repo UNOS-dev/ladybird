@@ -1213,6 +1213,8 @@ html|button, html|meter, html|progress, html|select {
 :root::view-transition {
     position: fixed;
     inset: 0;
+    /* The layer that shows the transition lets events through where the page hides its ::view-transition. */
+    pointer-events: auto;
 }
 
 :root::view-transition-group(*) {

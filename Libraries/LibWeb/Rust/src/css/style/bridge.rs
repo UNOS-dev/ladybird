@@ -176,7 +176,7 @@ impl Default for FfiEngineComputedRecord {
 }
 
 /// One record slot per synthetic pseudo-element kind in an engine record answer.
-pub const PSEUDO_RECORD_SLOTS: usize = 11;
+pub const PSEUDO_RECORD_SLOTS: usize = 10;
 
 #[derive(Default)]
 pub(super) struct StyleUpdateOutput {
@@ -650,8 +650,8 @@ pub struct FfiElementArrival {
     pub construction_facts: u32,
 }
 
-pub const FIRST_ELEMENT_REFERENCE_PSEUDO_ELEMENT_KIND: u8 = 11;
-pub const LAST_ELEMENT_REFERENCE_PSEUDO_ELEMENT_KIND: u8 = 19;
+pub const FIRST_ELEMENT_REFERENCE_PSEUDO_ELEMENT_KIND: u8 = 10;
+pub const LAST_ELEMENT_REFERENCE_PSEUDO_ELEMENT_KIND: u8 = 23;
 
 /// The element facts the style computation's box-type transformation and element style
 /// adjustments read. C++ `ElementStyleAdjustmentFact` mirrors those it publishes, and

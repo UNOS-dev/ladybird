@@ -29,11 +29,11 @@ def categorize_pseudo_elements(pseudo_elements_data: dict) -> tuple[list, list, 
         if is_alias(pseudo_element):
             continue
 
-        if pseudo_element.get("type") == "function":
+        implementation = pseudo_element.get("implementation")
+
+        if pseudo_element.get("type") == "function" and implementation is None:
             functional_pseudo_elements.append(name)
             continue
-
-        implementation = pseudo_element.get("implementation")
 
         if implementation == "synthetic":
             synthetic_pseudo_elements.append(name)

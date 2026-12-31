@@ -12,9 +12,11 @@ use core::ptr::NonNull;
 use libjs_rust::api::{EmbedderCell, EmbedderClass, EmbedderValue, Gc, GcRefCell, MarkedVec, Trace, Vm};
 use libweb_rust::dom::node_class::node_classes;
 
-use super::view_transition::{Phase, SkipReason, ViewTransition};
+use super::view_transition::{
+    Phase, SkipReason, StartViewTransitionOptions, ViewTransition,
+    ViewTransitionUpdateCallbackOrStartViewTransitionOptions,
+};
 use crate::bindings::WebIdlResult;
-use crate::bindings::callback::PromiseCallbackFunction;
 use crate::bindings::cpp_cell::{LentCppCell, cpp_class};
 use crate::bindings::dom_node::DomNode;
 use crate::bindings::global_object::window_from_global_object;
@@ -181,11 +183,21 @@ impl CppDocument {
 pub(crate) fn start_view_transition(
     this: &DomNode<node_classes::Document>,
     cx: &BrandedCallContext<'_>,
-    update_callback: Option<PromiseCallbackFunction>,
+    callback_options: ViewTransitionUpdateCallbackOrStartViewTransitionOptions,
 ) -> WebIdlResult<Ref<ViewTransition>> {
     let vm = cx.vm();
     let this = CppDocument::from(*this);
     // The method steps for startViewTransition(updateCallback) are as follows:
+
+    // NB: Level 2 takes the update callback as callbackOptions, or as a member of it.
+    let update_callback = match callback_options {
+        ViewTransitionUpdateCallbackOrStartViewTransitionOptions::ViewTransitionUpdateCallback(callback) => {
+            Some(callback)
+        }
+        ViewTransitionUpdateCallbackOrStartViewTransitionOptions::StartViewTransitionOptions(
+            StartViewTransitionOptions { update, .. },
+        ) => update,
+    };
 
     // 1. Let transition be a new ViewTransition object in this’s relevant Realm.
     // 2. If updateCallback is provided, set transition’s update callback to updateCallback.
@@ -223,6 +235,7 @@ pub(crate) fn start_view_transition(
 
     // 6. Set document’s active view transition to transition.
     this.set_active_view_transition(vm, Some(transition));
+    this.request_rendering_update_for_view_transition();
 
     // 7. Return transition.
     Ok(transition)

@@ -33,6 +33,7 @@ use crate::bindings::interface::{Inherits, Ref, Wrappable, allocate, cell_into_a
 use crate::bindings::world::with_call_context;
 use crate::bindings::world::{self, BrandedCallContext, StoredValue};
 use crate::bindings::{Exception, WebIdlResult};
+use crate::view_transition::services::{element_of_pseudo_element, originating_element};
 
 // https://www.w3.org/TR/web-animations-1/#dictdef-keyframeeffectoptions
 pub(crate) struct KeyframeEffectOptions {
@@ -1128,18 +1129,26 @@ impl KeyframeEffect {
         let Some(element) = self.effect.record().target_element() else {
             return Ok(None);
         };
+        // NB: A view transition pseudo-element is an element that scripts do not see.
+        let element = originating_element(element).map_or(element, |(element, _)| element);
         Ok(Some(element_wrapper(cx, element)))
     }
 
-    pub(crate) fn set_target(&self, _cx: &BrandedCallContext<'_>, value: Option<CppInterface>) -> WebIdlResult<()> {
+    pub(crate) fn set_target(&self, cx: &BrandedCallContext<'_>, value: Option<CppInterface>) -> WebIdlResult<()> {
         let element = value.map_or(null_mut(), |target| target.cell_ptr().as_ptr());
+        let pseudo_element = self.pseudo_element(cx)?;
         self.set_target_element(element, true);
-        Ok(())
+        self.set_pseudo_element(cx, pseudo_element)
     }
 
     // https://drafts.csswg.org/web-animations-1/#dom-keyframeeffect-pseudoelement
     pub(crate) fn pseudo_element(&self, _cx: &BrandedCallContext<'_>) -> WebIdlResult<Option<Utf16String>> {
-        Ok(self.effect.record().pseudo_element_serialization())
+        let record = self.effect.record();
+        let pseudo_element_of_transition = record.target_element().and_then(originating_element);
+        Ok(match pseudo_element_of_transition {
+            Some((_, pseudo_element)) => Some(pseudo_element),
+            None => record.pseudo_element_serialization(),
+        })
     }
 
     pub(crate) fn set_pseudo_element(
@@ -1151,6 +1160,19 @@ impl KeyframeEffect {
         // pseudo-element parsing on the provided value, defined as the following:
         // NB: The actual definition is in pseudo_element_parsing().
         let pseudo_element = pseudo_element_parsing(value.as_ref())?;
+        let target = self.effect.record().target_element();
+        // NB: A view transition pseudo-element is an element of its own, which is the target instead.
+        let target = target.map(|element| originating_element(element).map_or(element, |(element, _)| element));
+        if let (Some(element), Some(value)) = (target, &value)
+            && let Some(pseudo_element_of_transition) = element_of_pseudo_element(element, value)
+        {
+            self.set_target_pseudo_element(None);
+            self.set_target_element(pseudo_element_of_transition.as_ptr(), true);
+            return Ok(());
+        }
+        if target != self.effect.record().target_element() {
+            self.set_target_element(target.map_or(null_mut(), NonNull::as_ptr), true);
+        }
         self.set_target_pseudo_element(pseudo_element.as_ref());
         Ok(())
     }

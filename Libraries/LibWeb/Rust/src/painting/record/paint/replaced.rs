@@ -358,6 +358,27 @@ fn paint_custom_highlight_washes<O: Observer>(
     }
 }
 
+/// Where a part of an image lands that lies at `placement` against a box of the `natural` size, which lands in
+/// `draw_rect`.
+fn rect_of_placement(
+    draw_rect: libgfx_rust::IntRect,
+    placement: crate::css::css_pixels::CssPixelRect,
+    natural: &crate::layout::replaced_sizing::SizeWithAspectRatio,
+) -> libgfx_rust::FloatRect {
+    let scale = |drawn: i32, natural: Option<CssPixels>| {
+        let natural = natural.unwrap_or_default().to_double();
+        if natural > 0.0 { f64::from(drawn) / natural } else { 1.0 }
+    };
+    let x_scale = scale(draw_rect.width, natural.width);
+    let y_scale = scale(draw_rect.height, natural.height);
+    libgfx_rust::FloatRect {
+        x: (f64::from(draw_rect.x) + placement.x.to_double() * x_scale) as f32,
+        y: (f64::from(draw_rect.y) + placement.y.to_double() * y_scale) as f32,
+        width: (placement.width.to_double() * x_scale) as f32,
+        height: (placement.height.to_double() * y_scale) as f32,
+    }
+}
+
 pub(crate) fn paint_canvas_foreground<O: Observer>(recorder: &mut PaintRecorder<'_, O>, paintable: NodeSlotId) {
     let Some(facts) = recorder.source.replaced_paint_facts(paintable) else {
         return;
@@ -408,14 +429,11 @@ pub(crate) fn paint_canvas_foreground<O: Observer>(recorder: &mut PaintRecorder<
         //         https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element
         // FIXME: Composite the output bitmap onto opaque black when the alpha flag of the context is false.
         ReplacedPaintFacts::Image(image) => {
-            paint_replaced_image_content(
-                recorder,
-                paintable,
-                &image.content,
-                draw_rect.to_float(),
-                None,
-                image_rendering,
-            );
+            let dest_rect = match image.placement {
+                Some(placement) => rect_of_placement(draw_rect, placement, &image.natural),
+                None => draw_rect.to_float(),
+            };
+            paint_replaced_image_content(recorder, paintable, &image.content, dest_rect, None, image_rendering);
         }
         ReplacedPaintFacts::Canvas(canvas) => {
             let scaling_mode = to_gfx_scaling_mode(

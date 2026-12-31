@@ -60,6 +60,8 @@ pub(crate) struct ImagePaintFacts {
     /// attribute facts.
     pub preserve_aspect_ratio_align: u8,
     pub preserve_aspect_ratio_meet_or_slice: u8,
+    /// Where the content lies against a box of the natural size, where it does not fill that box.
+    pub placement: Option<crate::css::css_pixels::CssPixelRect>,
 }
 
 impl Default for ImagePaintFacts {
@@ -69,6 +71,7 @@ impl Default for ImagePaintFacts {
             content: ImageContent::default(),
             preserve_aspect_ratio_align: crate::layout::svg_formatting_context::PRESERVE_ASPECT_RATIO_X_MID_Y_MID,
             preserve_aspect_ratio_meet_or_slice: crate::layout::svg_formatting_context::MEET_OR_SLICE_MEET,
+            placement: None,
         }
     }
 }
@@ -83,6 +86,7 @@ impl ImagePaintFacts {
             content: unsafe { ImageContent::from_ffi(&facts.content) },
             preserve_aspect_ratio_align: facts.preserve_aspect_ratio_align,
             preserve_aspect_ratio_meet_or_slice: facts.preserve_aspect_ratio_meet_or_slice,
+            placement: facts.placement.has_value.then(|| facts.placement.value.into()),
         }
     }
 }

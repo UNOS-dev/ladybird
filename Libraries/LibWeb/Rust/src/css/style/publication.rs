@@ -926,6 +926,11 @@ pub(crate) struct DemandedEngineRecord {
 
 const _: () = assert!(pseudo_kind::SYNTHETIC_COUNT == bridge::PSEUDO_RECORD_SLOTS);
 
+/// Whether the kind is that of a named view transition pseudo-element.
+pub(super) fn is_named_view_transition_kind(kind: u16) -> bool {
+    u8::try_from(kind).is_ok_and(pseudo_kind::is_named_view_transition)
+}
+
 /// The synthetic pseudo-element kinds, as the C++ `PseudoElement` enumeration numbers them.
 pub(super) mod pseudo_kind {
     pub(in crate::css::style) const AFTER: u8 = 0;
@@ -938,7 +943,7 @@ pub(super) mod pseudo_kind {
     pub(in crate::css::style) const SEARCH_TEXT_CURRENT: u8 = 7;
     pub(in crate::css::style) const SELECTION: u8 = 8;
     pub(in crate::css::style) const SPELLING_ERROR: u8 = 9;
-    pub(in crate::css::style) const SYNTHETIC_COUNT: usize = 11;
+    pub(in crate::css::style) const SYNTHETIC_COUNT: usize = 10;
     pub(in crate::css::style) const HIGHLIGHT: u8 = crate::css::selector::PseudoElementType::Highlight as u8;
 
     /// https://drafts.csswg.org/css-pseudo-4/#highlight-pseudos

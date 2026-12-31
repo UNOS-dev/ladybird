@@ -41,14 +41,24 @@ fn is_in_or_contains(source: &PaintSource<'_>, subtree: NodeSlotId, node: NodeSl
     source.is_inclusive_ancestor_of(subtree, node) || source.is_inclusive_ancestor_of(node, subtree)
 }
 
-struct LeavesOutAllButSubtree<'a, 'b> {
-    source: &'a PaintSource<'b>,
-    subtree: NodeSlotId,
+fn is_in_any_of(source: &PaintSource<'_>, subtrees: &[NodeSlotId], node: NodeSlotId) -> bool {
+    subtrees
+        .iter()
+        .any(|&subtree| source.is_inclusive_ancestor_of(subtree, node))
 }
 
-impl PlanLeavesOut for LeavesOutAllButSubtree<'_, '_> {
+struct LeavesOutSubtrees<'a, 'b> {
+    source: &'a PaintSource<'b>,
+    /// The subtree that everything outside of is left out, if any.
+    isolated: Option<NodeSlotId>,
+    left_out: &'a [NodeSlotId],
+}
+
+impl PlanLeavesOut for LeavesOutSubtrees<'_, '_> {
     fn leaves_out_child_scope(&mut self, child: PaintScope, _: PaintOrderInputs) -> bool {
-        !is_in_or_contains(self.source, self.subtree, child.owner)
+        self.isolated
+            .is_some_and(|subtree| !is_in_or_contains(self.source, subtree, child.owner))
+            || is_in_any_of(self.source, self.left_out, child.owner)
     }
 
     fn leaves_out_line(&mut self, _: NodeSlotId, _: u32) -> bool {
@@ -179,7 +189,7 @@ impl<O: Observer> PaintRecorder<'_, O> {
         draw_phase(kind).is_some_and(|phase| self.base_paint_facts(owner).paint_phase_mask & phase.bit() == 0)
             || (kind != ProducerKind::Svg
                 && !self.is_recording_svg_resource_content()
-                && self.inputs.isolated_subtree.is_some()
+                && (self.inputs.isolated_subtree.is_some() || !self.inputs.left_out_subtrees.is_empty())
                 && self.leaves_out_own_painting_of(self.node_painted_by(owner, kind)))
     }
 
@@ -210,12 +220,14 @@ impl<O: Observer> PaintRecorder<'_, O> {
         self.inputs
             .isolated_subtree
             .is_some_and(|subtree| !self.source.is_inclusive_ancestor_of(subtree, node))
+            || is_in_any_of(self.source, &self.inputs.left_out_subtrees, node)
     }
 
     pub(crate) fn paints_any_of(&self, node: NodeSlotId) -> bool {
         self.inputs
             .isolated_subtree
             .is_none_or(|subtree| is_in_or_contains(self.source, subtree, node))
+            && !is_in_any_of(self.source, &self.inputs.left_out_subtrees, node)
     }
 
     /// The commands of a box phase inside a resource walk, which records into the referencing
@@ -236,17 +248,19 @@ impl<O: Observer> PaintRecorder<'_, O> {
 
 impl<O: Observer> AssemblyHost for PaintRecorder<'_, O> {
     fn plan_scope(&mut self, scope: PaintScope) -> ScopePlan {
-        let plan = match self.inputs.isolated_subtree {
-            Some(subtree) => PaintScopePlan::build_leaving_out(
+        let plan = if self.inputs.isolated_subtree.is_some() || !self.inputs.left_out_subtrees.is_empty() {
+            PaintScopePlan::build_leaving_out(
                 self.source,
                 scope,
                 self.inputs.should_paint_overlay,
-                &mut LeavesOutAllButSubtree {
+                &mut LeavesOutSubtrees {
                     source: self.source,
-                    subtree,
+                    isolated: self.inputs.isolated_subtree,
+                    left_out: &self.inputs.left_out_subtrees,
                 },
-            ),
-            None => PaintScopePlan::build(self.source, scope, self.inputs.should_paint_overlay),
+            )
+        } else {
+            PaintScopePlan::build(self.source, scope, self.inputs.should_paint_overlay)
         };
         let active = !plan.establishes_stacking_context
             || crate::painting::hit_test::walk::stacking_context_paints(self.source, scope.owner);

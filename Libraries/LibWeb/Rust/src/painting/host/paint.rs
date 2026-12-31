@@ -176,6 +176,7 @@ impl FfiRecordingInputs {
             records_in_finest_runs: self.records_in_finest_runs,
             records_whole_document: self.records_whole_document,
             isolated_subtree: None,
+            left_out_subtrees: Box::default(),
             notes_record_origins: self.notes_record_origins,
             canvas_fill_rect: self.canvas_fill_rect.has_value.then_some(self.canvas_fill_rect.value),
             opaque_canvas: self.opaque_canvas,
@@ -370,6 +371,9 @@ pub struct FfiReplacedImagePaintFacts {
     pub content: FfiImageContent,
     pub preserve_aspect_ratio_align: u8,
     pub preserve_aspect_ratio_meet_or_slice: u8,
+    /// Where the content lies against a box of the natural size, for a picture of an element, which may show less than
+    /// the box of the element and what the element paints around it.
+    pub placement: used_values::OptionalCssPixelRect,
 }
 
 #[derive(Clone, Copy, Debug)]

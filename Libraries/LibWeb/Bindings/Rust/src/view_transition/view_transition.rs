@@ -15,7 +15,7 @@ use libweb_rust::dom::bindings::{self as dom_bindings, TreeLink};
 use libweb_rust::dom::node_class::node_classes;
 use libweb_rust::typed_om::serialize_an_identifier;
 
-use super::services::Size;
+use super::services::{IDENTITY, Matrix, PseudoElementType, Size};
 use crate::bindings::WebIdlResult;
 use crate::bindings::callback::PromiseCallbackFunction;
 use crate::bindings::dom_node::{DomNode, dom_exception};
@@ -30,14 +30,56 @@ use crate::css::css_rule::RuleText;
 use crate::dom::document::CppDocument;
 use crate::dom::element::CppElement;
 use crate::dom::node::node_of;
+use crate::platform::timer::CppTimer;
 
-#[derive(Clone, Copy)]
-struct CapturedImage;
+/// How long the page may take to change itself before a transition is skipped, in milliseconds, as other browsers have it.
+const UPDATE_CALLBACK_TIMEOUT: u64 = 4000;
 
-// https://drafts.csswg.org/css-view-transitions-1/#capture-the-image
-fn capture_the_image(_element: &CppElement) -> CapturedImage {
-    // FIXME: Actually implement this.
-    CapturedImage
+// https://drafts.csswg.org/css-view-transitions-2/#callbackdef-startviewtransitionoptions
+pub(crate) struct StartViewTransitionOptions {
+    pub(crate) update: Option<PromiseCallbackFunction>,
+    // FIXME: Have the :active-view-transition-type() selector match the types.
+    #[expect(dead_code, reason = "nothing matches the types yet")]
+    pub(crate) types: Option<Vec<Utf16String>>,
+}
+
+/// The union (ViewTransitionUpdateCallback or StartViewTransitionOptions) of the argument of startViewTransition().
+pub(crate) enum ViewTransitionUpdateCallbackOrStartViewTransitionOptions {
+    ViewTransitionUpdateCallback(PromiseCallbackFunction),
+    StartViewTransitionOptions(StartViewTransitionOptions),
+}
+
+/// The value of the transform property that puts a box of the size given, whose top left is the origin and whose
+/// transform-origin is its middle, where `matrix` maps the box.
+fn transform_of(matrix: &Matrix, size: Size) -> Utf16String {
+    let (x, y) = (size.width / 2.0, size.height / 2.0);
+    let mut matrix = matrix.map(|row| row.map(f64::from));
+    // The matrix is applied between a move of the middle of the box to the origin and the move back.
+    for row in &mut matrix {
+        row[3] += row[0] * x + row[1] * y;
+    }
+    let last_row = matrix[3];
+    for column in 0..4 {
+        matrix[0][column] -= x * last_row[column];
+        matrix[1][column] -= y * last_row[column];
+    }
+    let is_flat = matrix[2] == [0.0, 0.0, 1.0, 0.0]
+        && matrix[3] == [0.0, 0.0, 0.0, 1.0]
+        && matrix[0][2] == 0.0
+        && matrix[1][2] == 0.0;
+    let text = if is_flat {
+        format!(
+            "matrix({}, {}, {}, {}, {}, {})",
+            matrix[0][0], matrix[1][0], matrix[0][1], matrix[1][1], matrix[0][3], matrix[1][3]
+        )
+    } else {
+        let values: Vec<String> = (0..4)
+            .flat_map(|column| (0..4).map(move |row| (row, column)))
+            .map(|(row, column)| matrix[row][column].to_string())
+            .collect();
+        format!("matrix3d({})", values.join(", "))
+    };
+    Utf16String::from_utf8(&text)
 }
 
 // https://drafts.csswg.org/css-view-transitions-2/#vt-class-algorithms
@@ -55,75 +97,34 @@ fn capture_the_class_list(capture: &mut CapturedElement, element: &CppElement) {
     capture.class_list = computed_classes;
 }
 
-// https://drafts.csswg.org/css-view-transitions-1/#view-transition-pseudo-elements
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PseudoElementType {
-    Root,
-    Group,
-    ImagePair,
-    Old,
-    New,
-}
-
-// https://drafts.csswg.org/css-view-transitions-1/#named-view-transition-pseudo
-struct ViewTransitionPseudoElement {
-    r#type: PseudoElementType,
-    view_transition_name: Option<Utf16FlyString>,
-    replaced_content: Option<CapturedImage>,
-    children: Vec<ViewTransitionPseudoElement>,
-}
-
-impl ViewTransitionPseudoElement {
-    fn new(
-        r#type: PseudoElementType,
-        view_transition_name: Option<&Utf16FlyString>,
-        replaced_content: Option<CapturedImage>,
-    ) -> Self {
-        Self {
-            r#type,
-            view_transition_name: view_transition_name.cloned(),
-            replaced_content,
-            children: Vec::new(),
-        }
-    }
-
-    fn append_child(&mut self, child: Self) -> &mut Self {
-        self.children.push(child);
-        self.children.last_mut().expect("a child was appended")
-    }
-
-    fn find_inclusive_descendant(
-        &mut self,
-        r#type: PseudoElementType,
-        view_transition_name: &Utf16FlyString,
-    ) -> Option<&mut Self> {
-        if self.r#type == r#type && self.view_transition_name.as_ref() == Some(view_transition_name) {
-            return Some(self);
-        }
-        self.children
-            .iter_mut()
-            .find_map(|child| child.find_inclusive_descendant(r#type, view_transition_name))
-    }
-}
-
 // https://drafts.csswg.org/css-view-transitions-1/#captured-element
-// FIXME: Add the old transform, writing-mode, direction, text-orientation, mix-blend-mode, backdrop-filter and
-//        color-scheme.
+// NB: The images are the elements that show them, which are the replaced content of the ::view-transition-old() and the
+//     ::view-transition-new() of the name.
 #[derive(Default, Trace)]
 struct CapturedElement {
-    #[gc(untraced)]
-    old_image: Option<CapturedImage>,
+    old_image: Option<CppElement>,
+    new_image: Option<CppElement>,
     #[gc(untraced)]
     old_width: f64,
     #[gc(untraced)]
     old_height: f64,
+    #[gc(untraced)]
+    old_is_document_element: bool,
+    #[gc(untraced)]
+    old_transform: Utf16String,
+    #[gc(untraced)]
+    old_backdrop_filter: Utf16String,
+    /// The declarations of the group styles rule for the old writing-mode, direction, text-orientation, mix-blend-mode,
+    /// backdrop-filter and color-scheme.
+    #[gc(untraced)]
+    old_styles: Utf16String,
     new_element: Option<CppElement>,
     #[gc(untraced)]
     class_list: Vec<Utf16FlyString>,
 
-    /// The size that the group styles rule gives the group, or none while there is no such rule.
+    /// The declarations of the group styles rule, or none while there is no such rule.
     #[gc(untraced)]
-    group_styles_size: Option<Size>,
+    group_styles: Option<Utf16String>,
 }
 
 // https://drafts.csswg.org/css-view-transitions-1/#viewtransition-phase
@@ -171,13 +172,12 @@ pub(crate) struct ViewTransition {
     // https://drafts.csswg.org/css-view-transitions-1/#viewtransition-finished-promise
     finished_promise: StoredPromise,
 
-    // https://drafts.csswg.org/css-view-transitions-1/#viewtransition-transition-root-pseudo-element
-    #[gc(untraced)]
-    transition_root_pseudo_element: RefCell<ViewTransitionPseudoElement>,
-
     // https://drafts.csswg.org/css-view-transitions-1/#viewtransition-initial-snapshot-containing-block-size
     #[gc(untraced)]
     initial_snapshot_containing_block_size: Cell<Option<Size>>,
+
+    /// Skips the transition where the page takes too long to change itself.
+    timeout: GcRefCell<Option<CppTimer>>,
 
     /// The style definitions of all captured elements, as the text of their rules, without the group styles rules.
     #[gc(untraced)]
@@ -210,12 +210,8 @@ impl ViewTransition {
             ready_promise,
             update_callback_done_promise,
             finished_promise,
-            transition_root_pseudo_element: RefCell::new(ViewTransitionPseudoElement::new(
-                PseudoElementType::Root,
-                None,
-                None,
-            )),
             initial_snapshot_containing_block_size: Cell::new(None),
+            timeout: GcRefCell::default(),
             setup_rules: RefCell::default(),
             dynamic_style_sheet_is_current: Cell::new(true),
         })
@@ -372,8 +368,11 @@ impl ViewTransition {
             }
         }
 
+        // NB: The new images are taken here, once, while nothing covers the page.
+        let still_page = this.capture_the_new_images(vm);
+
         // 6. Setup transition pseudo-elements for transition.
-        this.setup_transition_pseudo_elements(vm);
+        this.setup_transition_pseudo_elements(vm, still_page.as_ref());
 
         // 7. Update pseudo-element styles for transition.
         //    If failure is returned, then skip the view transition for transition with an "InvalidStateError"
@@ -392,6 +391,7 @@ impl ViewTransition {
 
         // 8. Set transition’s phase to "animating".
         this.phase.set(Phase::Animating);
+        this.document.request_rendering_update_for_view_transition();
 
         // 9. Resolve transition’s ready promise.
         this.ready_promise.resolve(vm, ());
@@ -490,15 +490,20 @@ impl ViewTransition {
             let mut capture = CapturedElement::default();
 
             // 2. Set capture’s old image to the result of capturing the image of element.
-            capture.old_image = Some(capture_the_image(element));
-
+            // NB: The size that the image has comes from the next step.
             // 3. Let originalRect be snapshot containing block if element is the document element, otherwise, the
             //    element’s border box.
-            let original_rect = if is_document_element(vm, element) {
+            let is_document_element = is_document_element(vm, element);
+            let original_rect = if is_document_element {
                 snapshot_containing_block_size
             } else {
                 element.border_box_size()
             };
+            capture.old_image = Some(document.capture_the_image(
+                (!is_document_element).then_some(element),
+                &others(element, &capture_elements.values()),
+                original_rect,
+            ));
 
             // 4. Set capture’s old width to originalRect’s width.
             capture.old_width = original_rect.width;
@@ -506,20 +511,24 @@ impl ViewTransition {
             // 5. Set capture’s old height to originalRect’s height.
             capture.old_height = original_rect.height;
 
-            // FIXME: 6. Set capture’s old transform to a <transform-function> that would map element’s border box from the
-            //           snapshot containing block origin to its current visual position.
+            // 6. Set capture’s old transform to a <transform-function> that would map element’s border box from the
+            //    snapshot containing block origin to its current visual position.
+            let matrix = if is_document_element {
+                IDENTITY
+            } else {
+                element.border_box_to_viewport()
+            };
+            capture.old_is_document_element = is_document_element;
+            capture.old_transform = transform_of(&matrix, original_rect);
 
-            // FIXME: 7. Set capture’s old writing-mode to the computed value of writing-mode on element.
-
-            // FIXME: 8. Set capture’s old direction to the computed value of direction on element.
-
-            // FIXME: 9. Set capture’s old text-orientation to the computed value of text-orientation on element.
-
-            // FIXME: 10. Set capture’s old mix-blend-mode to the computed value of mix-blend-mode on element.
-
-            // FIXME: 11. Set capture’s old backdrop-filter to the computed value of backdrop-filter on element.
-
-            // FIXME: 12. Set capture’s old color-scheme to the computed value of color-scheme on element.
+            // 7. Set capture’s old writing-mode to the computed value of writing-mode on element.
+            // 8. Set capture’s old direction to the computed value of direction on element.
+            // 9. Set capture’s old text-orientation to the computed value of text-orientation on element.
+            // 10. Set capture’s old mix-blend-mode to the computed value of mix-blend-mode on element.
+            // 11. Set capture’s old backdrop-filter to the computed value of backdrop-filter on element.
+            // 12. Set capture’s old color-scheme to the computed value of color-scheme on element.
+            capture.old_styles = element.view_transition_group_styles();
+            capture.old_backdrop_filter = element.computed_backdrop_filter();
 
             // NB: Level 2 captures the class list along with the rest of the old state.
             capture_the_class_list(&mut capture, element);
@@ -613,8 +622,45 @@ impl ViewTransition {
         Ok(())
     }
 
+    /// Captures the images of the new elements. Returns a picture of the rest of the page where no name has the document
+    /// element, as the page itself is covered while the transition runs.
+    // FIXME: The images should follow what the elements show while the transition runs, and so should the page below.
+    fn capture_the_new_images(&self, vm: &Vm) -> Option<CppElement> {
+        let new_elements = MarkedVec::<CppElement>::new(vm);
+        for captured_element in self.named_elements.borrow().values() {
+            if let Some(new_element) = &captured_element.new_element {
+                new_elements.push(new_element.clone());
+            }
+        }
+        let mut has_document_element = false;
+        for captured_element in self.named_elements.borrow_mut(vm).values_mut() {
+            let Some(new_element) = captured_element.new_element.clone() else {
+                has_document_element |= captured_element.old_is_document_element;
+                continue;
+            };
+            let is_document_element = is_document_element(vm, &new_element);
+            has_document_element |= is_document_element;
+            let size = if is_document_element {
+                self.snapshot_containing_block_size()
+            } else if new_element.is_rendered() {
+                new_element.border_box_size()
+            } else {
+                continue;
+            };
+            captured_element.new_image = Some(self.document.capture_the_image(
+                (!is_document_element).then_some(&new_element),
+                &others(&new_element, &new_elements.values()),
+                size,
+            ));
+        }
+        (!has_document_element).then(|| {
+            self.document
+                .capture_the_image(None, &new_elements.values(), self.snapshot_containing_block_size())
+        })
+    }
+
     // https://drafts.csswg.org/css-view-transitions-1/#setup-transition-pseudo-elements
-    fn setup_transition_pseudo_elements(&self, vm: &Vm) {
+    fn setup_transition_pseudo_elements(&self, vm: &Vm, still_page: Option<&CppElement>) {
         // To setup transition pseudo-elements for a ViewTransition transition:
 
         // 1. Let document be transition’s relevant global object’s associated document.
@@ -623,7 +669,7 @@ impl ViewTransition {
         // 2. Set document’s show view transition tree to true.
         document.set_show_view_transition_tree(vm, true);
 
-        let mut transition_root_pseudo_element = self.transition_root_pseudo_element.borrow_mut();
+        let transition_root_pseudo_element = document.show_view_transition_pseudo_elements(still_page);
 
         // OPTIMIZATION: Appending a rule to a style sheet makes the style engine go over all of its rules, so the rules
         //               of all captured elements are written at once, as the pseudo-element styles are updated.
@@ -638,42 +684,43 @@ impl ViewTransition {
                 &[transition_name],
             ));
 
-            // 1. Let group be a new ::view-transition-group(), with its view transition name set to transitionName.
-            let group = ViewTransitionPseudoElement::new(PseudoElementType::Group, Some(transition_name), None);
-
-            // 2. Append group to transition’s transition root pseudo-element.
-            let group = transition_root_pseudo_element.append_child(group);
-
-            // 3. Let imagePair be a new ::view-transition-image-pair(), with its view transition name set to
-            //    transitionName.
-            let image_pair =
-                ViewTransitionPseudoElement::new(PseudoElementType::ImagePair, Some(transition_name), None);
-
-            // 4. Append imagePair to group.
-            let image_pair = group.append_child(image_pair);
-
-            // 5. If capturedElement’s old image is not null, then:
-            if captured_element.old_image.is_some() {
-                // 1. Let old be a new ::view-transition-old(), with its view transition name set to transitionName,
-                //    displaying capturedElement’s old image as its replaced content.
-                let old = ViewTransitionPseudoElement::new(
-                    PseudoElementType::Old,
-                    Some(transition_name),
-                    captured_element.old_image,
+            if let Some(transition_root_pseudo_element) = &transition_root_pseudo_element {
+                // 1. Let group be a new ::view-transition-group(), with its view transition name set to transitionName.
+                // 2. Append group to transition’s transition root pseudo-element.
+                let group = transition_root_pseudo_element.append_view_transition_pseudo_element(
+                    PseudoElementType::Group,
+                    transition_name,
+                    None,
                 );
 
-                // 2. Append old to imagePair.
-                image_pair.append_child(old);
-            }
+                // 3. Let imagePair be a new ::view-transition-image-pair(), with its view transition name set to
+                //    transitionName.
+                // 4. Append imagePair to group.
+                let image_pair =
+                    group.append_view_transition_pseudo_element(PseudoElementType::ImagePair, transition_name, None);
 
-            // 6. If capturedElement’s new element is not null, then:
-            if captured_element.new_element.is_some() {
-                // 1. Let new be a new ::view-transition-new(), with its view transition name set to transitionName.
-                // NOTE: The styling of this pseudo is handled in update pseudo-element styles.
-                let new = ViewTransitionPseudoElement::new(PseudoElementType::New, Some(transition_name), None);
+                // 5. If capturedElement’s old image is not null, then:
+                if let Some(old_image) = &captured_element.old_image {
+                    // 1. Let old be a new ::view-transition-old(), with its view transition name set to transitionName,
+                    //    displaying capturedElement’s old image as its replaced content.
+                    // 2. Append old to imagePair.
+                    image_pair.append_view_transition_pseudo_element(
+                        PseudoElementType::Old,
+                        transition_name,
+                        Some(old_image),
+                    );
+                }
 
-                // 2. Append new to imagePair.
-                image_pair.append_child(new);
+                // 6. If capturedElement’s new element is not null, then:
+                if let Some(new_image) = &captured_element.new_image {
+                    // 1. Let new be a new ::view-transition-new(), with its view transition name set to transitionName.
+                    // 2. Append new to imagePair.
+                    image_pair.append_view_transition_pseudo_element(
+                        PseudoElementType::New,
+                        transition_name,
+                        Some(new_image),
+                    );
+                }
             }
 
             // 7. If capturedElement’s old image is null, then:
@@ -720,7 +767,8 @@ impl ViewTransition {
 
             // 9. If both of capturedElement’s old image and new element are not null, then:
             if captured_element.old_image.is_some() && captured_element.new_element.is_some() {
-                // FIXME: 1. Let transform be capturedElement’s old transform.
+                // 1. Let transform be capturedElement’s old transform.
+                let transform = &captured_element.old_transform;
 
                 // 2. Let width be capturedElement’s old width.
                 let width = captured_element.old_width;
@@ -728,7 +776,8 @@ impl ViewTransition {
                 // 3. Let height be capturedElement’s old height.
                 let height = captured_element.old_height;
 
-                // FIXME: 4. Let backdropFilter be capturedElement’s old backdrop-filter.
+                // 4. Let backdropFilter be capturedElement’s old backdrop-filter.
+                let backdrop_filter = &captured_element.old_backdrop_filter;
 
                 // 5. Set capturedElement’s group keyframes to a new CSSKeyframesRule representing the following CSS, and
                 //    append it to document’s dynamic view transition style sheet:
@@ -741,20 +790,18 @@ impl ViewTransition {
                 //       }
                 //     }
                 // NOTE: The above code example contains variables to be replaced.
-                // FIXME: The transform and the backdrop-filter should be the serialized variables, and the width and the
-                //        height should have a unit.
                 rules.push(&utf16_formatted(
                     "
                     @keyframes {} {
                         from {
-                            transform: transform;
-                            width: {};
-                            height: {};
-                            backdrop-filter: backdrop_filter;
+                            transform: {};
+                            width: {}px;
+                            height: {}px;
+                            backdrop-filter: {};
                         }
                     }
                     ",
-                    &[&serialized_keyframes_name, &width, &height],
+                    &[&serialized_keyframes_name, transform, &width, &height, backdrop_filter],
                 ));
 
                 // 6. Set capturedElement’s group animation name rule to a new CSSStyleRule representing the following
@@ -881,7 +928,31 @@ impl ViewTransition {
             // 8. React to callbackPromise with fulfillSteps and rejectSteps.
             callback_promise.react(vm, *this, Some(fulfill_steps), Some(reject_steps));
 
-            // FIXME: 9. To skip a transition after a timeout, the user agent may perform the following steps in parallel:
+            // 9. To skip a transition after a timeout, the user agent may perform the following steps in parallel:
+            //     1. Wait for an implementation-defined duration.
+            //     2. Queue a global task on the DOM manipulation task source, given transition’s relevant global object,
+            //        to perform the following steps:
+            //         1. If transition’s phase is "done", then return.
+            //         2. Skip transition with a "TimeoutError" DOMException.
+            if this.phase() != Phase::Done {
+                *this.timeout.borrow_mut(vm) = Some(CppTimer::create_single_shot(
+                    vm,
+                    UPDATE_CALLBACK_TIMEOUT,
+                    *this,
+                    |vm, transition| {
+                        if transition.phase() == Phase::UpdateCallbackCalled {
+                            Self::skip_the_view_transition(
+                                &transition,
+                                vm,
+                                SkipReason::DOMException(
+                                    "TimeoutError",
+                                    "The update callback of the transition took too long",
+                                ),
+                            );
+                        }
+                    },
+                ));
+            }
         });
     }
 
@@ -968,14 +1039,13 @@ impl ViewTransition {
 
         // 1. Let document be transition’s relevant global object’s associated document.
         // 2. Let hasActiveAnimations be a boolean, initially false.
-        let has_active_animations = false;
-
-        // FIXME: 3. For each element of transition’s transition root pseudo-element’s inclusive descendants:
-        // FIXME:    - For each animation whose timeline is a document timeline associated with document, and contains at
-        //             least one associated effect whose effect target is element, set hasActiveAnimations to true if any of
-        //             the following conditions are true:
-        //             - animation’s play state is paused or running.
-        //             - document’s pending animation event queue has any events associated with animation.
+        // 3. For each element of transition’s transition root pseudo-element’s inclusive descendants:
+        //    - For each animation whose timeline is a document timeline associated with document, and contains at least one
+        //      associated effect whose effect target is element, set hasActiveAnimations to true if any of the following
+        //      conditions are true:
+        //      - animation’s play state is paused or running.
+        //      FIXME: - document’s pending animation event queue has any events associated with animation.
+        let has_active_animations = this.document.view_transition_pseudo_elements_have_active_animations();
 
         // 4. If hasActiveAnimations is false:
         if !has_active_animations {
@@ -1031,11 +1101,10 @@ impl ViewTransition {
         // To update pseudo-element styles for a ViewTransition transition:
 
         // 1. For each transitionName → capturedElement of transition’s named elements:
-        for (transition_name, captured_element) in self.named_elements.borrow_mut(vm).iter_mut() {
+        for captured_element in self.named_elements.borrow_mut(vm).values_mut() {
             // 1. Let width, height, transform, writingMode, direction, textOrientation, mixBlendMode, backdropFilter and
             //    colorScheme be null.
-            // FIXME: Add all of them but the width and the height.
-            let (width, height) = match &captured_element.new_element {
+            let (width, height, transform, styles) = match &captured_element.new_element {
                 // 2. If capturedElement’s new element is null, then:
                 None => {
                     // 1. Set width to capturedElement’s old width.
@@ -1044,21 +1113,19 @@ impl ViewTransition {
                     // 2. Set height to capturedElement’s old height.
                     let height = captured_element.old_height;
 
-                    // FIXME: 3. Set transform to capturedElement’s old transform.
-
-                    // FIXME: 4. Set writingMode to capturedElement’s old writing-mode.
-
-                    // FIXME: 5. Set direction to capturedElement’s old direction.
-
-                    // FIXME: 6. Set textOrientation to capturedElement’s old text-orientation.
-
-                    // FIXME: 7. Set mixBlendMode to capturedElement’s old mix-blend-mode.
-
-                    // FIXME: 8. Set backdropFilter to capturedElement’s old backdrop-filter.
-
-                    // FIXME: 9. Set colorScheme to capturedElement’s old color-scheme.
-
-                    (width, height)
+                    // 3. Set transform to capturedElement’s old transform.
+                    // 4. Set writingMode to capturedElement’s old writing-mode.
+                    // 5. Set direction to capturedElement’s old direction.
+                    // 6. Set textOrientation to capturedElement’s old text-orientation.
+                    // 7. Set mixBlendMode to capturedElement’s old mix-blend-mode.
+                    // 8. Set backdropFilter to capturedElement’s old backdrop-filter.
+                    // 9. Set colorScheme to capturedElement’s old color-scheme.
+                    (
+                        width,
+                        height,
+                        captured_element.old_transform.clone(),
+                        captured_element.old_styles.clone(),
+                    )
                 }
 
                 // 3. Otherwise:
@@ -1093,7 +1160,8 @@ impl ViewTransition {
 
                     // 2. Let newRect be the snapshot containing block if capturedElement’s new element is the document
                     //    element, otherwise, capturedElement’s border box.
-                    let new_rect = if is_document_element(vm, new_element) {
+                    let is_document_element = is_document_element(vm, new_element);
+                    let new_rect = if is_document_element {
                         self.snapshot_containing_block_size()
                     } else {
                         new_element.border_box_size()
@@ -1105,24 +1173,26 @@ impl ViewTransition {
                     // 4. Set height to the current height of newRect.
                     let height = new_rect.height;
 
-                    // FIXME: 5. Set transform to a transform that would map newRect from the snapshot containing block
-                    //           origin to its current visual position.
+                    // 5. Set transform to a transform that would map newRect from the snapshot containing block origin to its
+                    //    current visual position.
+                    let matrix = if is_document_element {
+                        IDENTITY
+                    } else {
+                        new_element.border_box_to_viewport()
+                    };
 
-                    // FIXME: 6. Set writingMode to the computed value of writing-mode on capturedElement’s new element.
-
-                    // FIXME: 7. Set direction to the computed value of direction on capturedElement’s new element.
-
-                    // FIXME: 8. Set textOrientation to the computed value of text-orientation on capturedElement’s new
-                    //           element.
-
-                    // FIXME: 9. Set mixBlendMode to the computed value of mix-blend-mode on capturedElement’s new element.
-
-                    // FIXME: 10. Set backdropFilter to the computed value of backdrop-filter on capturedElement’s new
-                    //            element.
-
-                    // FIXME: 11. Set colorScheme to the computed value of color-scheme on capturedElement’s new element.
-
-                    (width, height)
+                    // 6. Set writingMode to the computed value of writing-mode on capturedElement’s new element.
+                    // 7. Set direction to the computed value of direction on capturedElement’s new element.
+                    // 8. Set textOrientation to the computed value of text-orientation on capturedElement’s new element.
+                    // 9. Set mixBlendMode to the computed value of mix-blend-mode on capturedElement’s new element.
+                    // 10. Set backdropFilter to the computed value of backdrop-filter on capturedElement’s new element.
+                    // 11. Set colorScheme to the computed value of color-scheme on capturedElement’s new element.
+                    (
+                        width,
+                        height,
+                        transform_of(&matrix, new_rect),
+                        new_element.view_transition_group_styles(),
+                    )
                 }
             };
 
@@ -1131,25 +1201,20 @@ impl ViewTransition {
             //    associated document’s dynamic view transition style sheet.
             //    Otherwise, update capturedElement’s group styles rule to match the following CSS:
             // NB: write_the_dynamic_style_sheet() has the CSS.
-            let group_styles_size = Some(Size { width, height });
-            if captured_element.group_styles_size != group_styles_size {
-                captured_element.group_styles_size = group_styles_size;
+            let group_styles = Some(utf16_formatted(
+                "width: {}px; height: {}px; transform: {}; {}",
+                &[&width, &height, &transform, &styles],
+            ));
+            if captured_element.group_styles != group_styles {
+                captured_element.group_styles = group_styles;
                 self.dynamic_style_sheet_is_current.set(false);
             }
 
             // 5. If capturedElement’s new element is not null, then:
-            if let Some(new_element) = &captured_element.new_element {
-                // 1. Let new be the ::view-transition-new() with the view transition name transitionName.
-                let mut transition_root_pseudo_element = self.transition_root_pseudo_element.borrow_mut();
-                let new =
-                    transition_root_pseudo_element.find_inclusive_descendant(PseudoElementType::New, transition_name);
-
-                // 2. Set new’s replaced element content to the result of capturing the image of capturedElement’s new
-                //    element.
-                if let Some(new) = new {
-                    new.replaced_content = Some(capture_the_image(new_element));
-                }
-            }
+            //     1. Let new be the ::view-transition-new() with the view transition name transitionName.
+            //     2. Set new’s replaced element content to the result of capturing the image of capturedElement’s new
+            //        element.
+            // FIXME: The image is the one that capture_the_new_images() took as the transition was activated.
         }
 
         if !self.dynamic_style_sheet_is_current.replace(true) {
@@ -1182,7 +1247,7 @@ impl ViewTransition {
             //     1. If style is not null, and style is in document’s dynamic view transition style sheet, then remove
             //        style from document’s dynamic view transition style sheet.
             // NB: The style sheet holds nothing but the style definitions of this transition.
-            has_style_definitions |= captured_element.group_styles_size.is_some();
+            has_style_definitions |= captured_element.group_styles.is_some();
         }
         if has_style_definitions {
             document.set_dynamic_view_transition_style_sheet_rules(Utf16String::default());
@@ -1193,6 +1258,7 @@ impl ViewTransition {
 
         // 4. Set document’s show view transition tree to false.
         document.set_show_view_transition_tree(vm, false);
+        document.hide_view_transition_pseudo_elements();
 
         // 5. Set document’s active view transition to null.
         document.set_active_view_transition(vm, None);
@@ -1224,7 +1290,7 @@ impl ViewTransition {
         rules.push(&self.setup_rules.borrow());
 
         for (transition_name, captured_element) in self.named_elements.borrow().iter() {
-            let Some(Size { width, height }) = captured_element.group_styles_size else {
+            let Some(group_styles) = &captured_element.group_styles else {
                 continue;
             };
             // NB: The name is an arbitrary identifier, which must be escaped where it goes into CSS text.
@@ -1243,23 +1309,13 @@ impl ViewTransition {
             //       color-scheme: colorScheme;
             //     }
             // NOTE: The above code example contains variables to be replaced.
-            // FIXME: All of the values should be the serialized variables, and the width and the height should have a
-            //        unit.
             rules.push(&utf16_formatted(
                 "
                 :root::view-transition-group({}) {
-                    width: {};
-                    height: {};
-                    transform: transform;
-                    writing-mode: writing_mode;
-                    direction: direction;
-                    text-orientation: text_orientation;
-                    mix-blend-mode: mix_blend_mode;
-                    backdrop-filter: backdrop_filter;
-                    color-scheme: color_scheme;
+                    {}
                 }
                 ",
-                &[&serialized_transition_name, &width, &height],
+                &[&serialized_transition_name, group_styles],
             ));
         }
 
@@ -1271,6 +1327,15 @@ impl ViewTransition {
 fn tree_link(vm: &Vm, node: DomNode, link: TreeLink) -> Option<DomNode> {
     // SAFETY: The node is held on the stack before anything calls into C++.
     unsafe { dom_bindings::tree_link(on_main_thread(vm), node.cell(), link) }.map(node_of)
+}
+
+/// The elements of `elements` but `element`, which an image of `element` leaves out where they are in it.
+fn others(element: &CppElement, elements: &[CppElement]) -> Vec<CppElement> {
+    elements
+        .iter()
+        .filter(|other| other.as_ptr() != element.as_ptr())
+        .cloned()
+        .collect()
 }
 
 /// https://dom.spec.whatwg.org/#document-element

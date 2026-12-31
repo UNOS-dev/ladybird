@@ -9,9 +9,11 @@
 #include <AK/Optional.h>
 #include <LibCompositing/DisplayList/DisplayListResourceIds.h>
 #include <LibGC/Function.h>
+#include <LibGfx/DecodedImageFrame.h>
 #include <LibGfx/Forward.h>
 #include <LibWeb/HTML/Canvas/CanvasHost.h>
 #include <LibWeb/HTML/HTMLElement.h>
+#include <LibWebCommon/PixelUnits.h>
 #include <LibWebCommon/WebIDL/Types.h>
 
 namespace Web::HTML {
@@ -54,6 +56,17 @@ public:
 
     bool is_placeholder() const { return m_is_placeholder; }
 
+    // What a canvas of the engine's own shows of a view transition in place of the bitmap of a context: a picture that
+    // lies at `shown` against a box of the natural size.
+    // https://drafts.csswg.org/css-view-transitions-1/#captured-element-old-image
+    struct ViewTransitionPicture {
+        CSSPixelSize natural_size;
+        CSSPixelRect shown;
+        Optional<Gfx::DecodedImageFrame> frame;
+    };
+    void set_view_transition_picture(ViewTransitionPicture);
+    Optional<ViewTransitionPicture> const& view_transition_picture() const { return m_view_transition_picture; }
+
     // Sets the canvas context mode to placeholder, and links the canvas element to a new canvas in the Compositor that
     // its OffscreenCanvas commits frames to, if its page has a Compositor. Returns whether it did, and writes the id of
     // that canvas and the secret that commits to it.
@@ -93,6 +106,7 @@ private:
     void did_commit_placeholder_frame(Gfx::IntSize, bool origin_clean);
 
     RenderingContext m_context;
+    Optional<ViewTransitionPicture> m_view_transition_picture;
     Optional<u64> m_canvas_connection_serial;
     bool m_canvas_content_dirty { false };
 

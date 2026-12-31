@@ -159,8 +159,8 @@ pub(crate) enum RasterTarget<'a> {
     /// A shareable `Gfx::Bitmap` of the host's, which the call waits for the compositor to rasterize into.
     Bitmap(&'a CppConnection, *const c_void),
     /// A shareable `Gfx::Bitmap` of the host's, which holds the raster for what is sent to the compositor after it. The
-    /// host does not read it.
-    BitmapForCompositor(*const c_void),
+    /// host does not read it. It is of only what the list draws inside the context, if one is given.
+    BitmapForCompositor(*const c_void, Option<RasterInsideContext>),
     /// A snapshot of the size that the compositor keeps under the token, of only what the list draws inside the
     /// context, if one is given.
     Snapshot(IntSize, Option<RasterInsideContext>),
@@ -215,7 +215,7 @@ pub(crate) fn rasterize(
     };
     // The compositor holds what is staged until the message below uses it up, so nothing returns in between.
     let target_bitmap = match target {
-        RasterTarget::Bitmap(_, target_bitmap) | RasterTarget::BitmapForCompositor(target_bitmap) => target_bitmap,
+        RasterTarget::Bitmap(_, target_bitmap) | RasterTarget::BitmapForCompositor(target_bitmap, _) => target_bitmap,
         RasterTarget::Snapshot(..) => core::ptr::null(),
     };
     // SAFETY: The caller keeps a target bitmap live for the call.
@@ -240,11 +240,12 @@ pub(crate) fn rasterize(
             Some(_) => RasterizationOutcome::NotRasterized,
             None => RasterizationOutcome::CompositorLost,
         },
-        RasterTarget::BitmapForCompositor(_) => posted(poster.post(RasterizeDisplayListWithoutReply {
+        RasterTarget::BitmapForCompositor(_, inside_context) => posted(poster.post(RasterizeDisplayListWithoutReply {
             token,
             display_list,
             visual_context_tree: tree,
             scroll_offsets,
+            inside_context,
         })),
         RasterTarget::Snapshot(size, inside_context) => posted(poster.post(CreateSnapshot {
             token,
@@ -363,7 +364,7 @@ pub unsafe extern "C" fn render_state_rasterize_last_recording(
         Vec::new(),
         recording.root_group_color,
         &recording.resources,
-        RasterTarget::BitmapForCompositor(target_bitmap),
+        RasterTarget::BitmapForCompositor(target_bitmap, None),
     )
 }
 

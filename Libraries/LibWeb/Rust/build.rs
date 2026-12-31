@@ -445,7 +445,9 @@ fn ordered_pseudo_element_names(
         if object.contains_key("alias-for") {
             continue;
         }
-        if object.get("type").and_then(|value| value.as_str()) == Some("function") {
+        if object.get("type").and_then(|value| value.as_str()) == Some("function")
+            && !object.contains_key("implementation")
+        {
             functional.push(name.clone());
             continue;
         }

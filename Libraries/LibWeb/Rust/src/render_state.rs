@@ -743,7 +743,7 @@ impl ChangeQueue {
         // may name the same box another way.
         if let ArenaChange::Paint(PaintChange::SetReplacedPaintFacts { target, facts }) = &change {
             let mut positions = self.replaced_paint_facts_positions.borrow_mut();
-            let key = (*target, std::mem::discriminant(facts));
+            let key = (*target, std::mem::discriminant(&**facts));
             if let Some(earlier) = positions.remove(&key) {
                 debug_assert!(
                     matches!(
@@ -1228,7 +1228,10 @@ mod tests {
         let queue = ChangeQueue::default();
         let push = |target, facts| {
             queue.push(
-                ArenaChange::Paint(PaintChange::SetReplacedPaintFacts { target, facts }),
+                ArenaChange::Paint(PaintChange::SetReplacedPaintFacts {
+                    target,
+                    facts: Box::new(facts),
+                }),
                 |_| {},
             )
         };
@@ -1238,7 +1241,7 @@ mod tests {
                 .borrow()
                 .iter()
                 .filter_map(|change| match change {
-                    ArenaChange::Paint(PaintChange::SetReplacedPaintFacts { facts, .. }) => Some(facts.clone()),
+                    ArenaChange::Paint(PaintChange::SetReplacedPaintFacts { facts, .. }) => Some((**facts).clone()),
                     _ => None,
                 })
                 .collect()

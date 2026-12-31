@@ -1172,6 +1172,10 @@ fn build_rule_cache(scope: NodeRef) {
             }
             add_rules_to_rule_cache(scope, &mut cache, USER_ORIGIN);
             add_rules_to_rule_cache(scope, &mut cache, USER_AGENT_ORIGIN);
+            // NB: The view transition sheet defines the keyframes that move each group from its old place.
+            if let Some(sheet) = &*data.view_transition_sheet.borrow() {
+                add_rules_from_sheet(&mut cache, &sheet.0, USER_AGENT_ORIGIN);
+            }
         }
         data.rule_cache.set(Some(cache));
     }

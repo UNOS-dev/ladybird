@@ -1036,6 +1036,268 @@ pub unsafe extern "C" fn render_state_snapshot_element(
     outcome
 }
 
+/// Where the border box of `paintable` is as the viewport shows it: the matrix in `out_to_viewport` maps the box, with its
+/// top left as the origin, to the viewport without pinch zoom, in CSS pixels, in row order. Answers false for a box that
+/// has no geometry.
+/// https://drafts.csswg.org/css-view-transitions-1/#captured-element-old-transform
+///
+/// # Safety
+///
+/// `host` must be a live document host, on its document's thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn render_state_border_box_to_viewport(
+    host: &crate::render_state::DocumentHost,
+    read: &crate::render_state::BegunRead,
+    device_pixels_per_css_pixel: f64,
+    paintable: NodeSlotId,
+    out_to_viewport: &mut [[f32; 4]; 4],
+) -> bool {
+    use crate::painting::viewport_mapping::{ViewportSpace, resolved_viewport_mapping};
+
+    // SAFETY: Guaranteed by the caller.
+    let main_thread = unsafe { main_thread(host) };
+    let mapping = resolved_viewport_mapping(&main_thread, host, read, device_pixels_per_css_pixel as f32);
+    let placed = read_arena(host, read, paintable, |arena, paintable| {
+        arena.paintable_row_is_populated(paintable).then(|| {
+            (
+                arena.paintable_data(paintable).accumulated_visual_context.spatial,
+                crate::painting::paintable_geometry::absolute_border_box_rect(arena, paintable),
+            )
+        })
+    });
+    let Some((space, border_box)) = placed else {
+        return false;
+    };
+    let matrix = mapping
+        .mapping()
+        .matrix_to_viewport(space, ViewportSpace::LayoutViewport);
+    let (x, y) = (
+        border_box.x.to_double() * device_pixels_per_css_pixel,
+        border_box.y.to_double() * device_pixels_per_css_pixel,
+    );
+    for (row, out_row) in out_to_viewport.iter_mut().enumerate() {
+        let of_space = matrix.elements[row].map(f64::from);
+        // The lengths that a row of the matrix makes come out in device pixels, but for the last row, which makes a ratio.
+        let row_scale = if row < 3 { device_pixels_per_css_pixel } else { 1.0 };
+        for (column, out) in out_row.iter_mut().enumerate() {
+            let value = match column {
+                3 => of_space[0] * x + of_space[1] * y + of_space[3],
+                _ => of_space[column] * device_pixels_per_css_pixel,
+            };
+            *out = (value / row_scale) as f32;
+        }
+    }
+    true
+}
+
+/// Records the box `subtree` of `host`'s document alone, or everything the viewport shows if `subtree` is none, without
+/// the boxes `left_out`, and has the compositor rasterize it into the shareable `Gfx::Bitmap` that `make_target` makes
+/// of a size, without the transforms of the box and the effects and clips around it. What draws the bitmap after this
+/// draws the picture. Answers in `out_shown` what the picture shows, in CSS pixels against the top left of the border box
+/// or the viewport: less than the box where most of a large element is far outside the viewport, and more where the
+/// element paints around its box. The recording is not published.
+/// https://drafts.csswg.org/css-view-transitions-1/#capture-the-image
+///
+/// # Safety
+///
+/// As for [`render_state_snapshot_element`]. `make_target` must return null or a bitmap that lives for this call.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn render_state_picture_element(
+    poster: libipc_rust::cpp_connection::FfiThreadSafeMessagePoster,
+    token: u64,
+    document: &crate::dom::node::NodeCell,
+    host: &crate::render_state::DocumentHost,
+    read: &crate::render_state::BegunRead,
+    viewport: NodeSlotId,
+    inputs: crate::painting::host::FfiRecordingInputs,
+    text_fragment_ranges: ak::Span<'_, crate::dom::range::RangeRef>,
+    subtree: NodeSlotId,
+    left_out: ak::Span<'_, NodeSlotId>,
+    publish: crate::painting::host::FfiRecordingPublishCallbacks,
+    make_target: unsafe extern "C" fn(*mut c_void, libgfx_rust::IntSize) -> *const c_void,
+    make_target_context: *mut c_void,
+    out_shown: &mut crate::layout::used_values::FfiCssPixelRect,
+) -> crate::painting::rasterize::RasterizationOutcome {
+    use crate::painting::display_list::commands::{ContextRef, VISUAL_VIEWPORT_NODE_INDEX};
+    use crate::painting::rasterize::{RasterTarget, RasterizationOutcome, context_around_subtree, rasterize};
+    use crate::painting::visual_context::WorldTransforms;
+    use libcompositing_rust::display_list::raster_inside_context::{
+        MAXIMUM_SNAPSHOT_LENGTH, RasterInsideContext, bounds_of_runs_inside_context, geometry_inside_context,
+    };
+    use libcompositing_rust::display_list::reach::Reach;
+    use libgfx_rust::FloatRect;
+
+    // SAFETY: Guaranteed by the caller.
+    let poster = unsafe { crate::paint_stage::CompositorPoster::adopt(poster) };
+    // SAFETY: Guaranteed by the caller.
+    let mut main_thread = unsafe { main_thread(host) };
+    let document_facts = crate::dom::highlight_states::document_recording_facts(
+        &mut main_thread,
+        document,
+        host,
+        read,
+        text_fragment_ranges.as_slice(),
+    );
+    let mut recorder = crate::painting::record::recorder_state::RecorderState::default();
+    let frame_inputs = frame_inputs(viewport, &inputs, &recorder);
+    // SAFETY: The host lends the input arrays and buffers for this call, and the inputs copy what they read of them.
+    let inputs = unsafe { inputs.recording_inputs(document_facts) };
+    let Some(frozen) = read_arena(
+        host,
+        read,
+        frame_inputs,
+        crate::painting::recording_slot::freeze_recording_frame,
+    ) else {
+        return RasterizationOutcome::NotRasterized;
+    };
+    let scroll_offsets = host.scroll_state().device_offsets().to_vec();
+    let device_pixels_per_css_pixel = frozen.tree_inputs.device_pixels_per_css_pixel;
+    let to_device_pixels = |value: CssPixels| (value.to_double() * device_pixels_per_css_pixel) as f32;
+    let in_css_pixels = |value: f32| CssPixels::nearest_value_for(f64::from(value) / device_pixels_per_css_pixel);
+    let device_viewport = FloatRect {
+        x: 0.0,
+        y: 0.0,
+        width: to_device_pixels(inputs.0.css_viewport_rect.width),
+        height: to_device_pixels(inputs.0.css_viewport_rect.height),
+    };
+    let subtree = (!subtree.is_invalid()).then_some(subtree);
+    let (tree, context, space, border_box, near_viewport, left_out) = {
+        let absolute_rects = core::cell::RefCell::default();
+        let source = crate::painting::paint_read::PaintSource::new(&frozen.frame, &absolute_rects);
+        let Some(tree) = source.frame().paint_state().visual_context_tree.clone() else {
+            return RasterizationOutcome::NotRasterized;
+        };
+        let left_out: Box<[NodeSlotId]> = left_out
+            .as_slice()
+            .iter()
+            .copied()
+            .filter(|&node| {
+                source.paintable_row_is_populated(node)
+                    && subtree.is_none_or(|subtree| node != subtree && source.is_inclusive_ancestor_of(subtree, node))
+            })
+            .collect();
+        match subtree {
+            None => (
+                tree,
+                ContextRef {
+                    spatial: VISUAL_VIEWPORT_NODE_INDEX,
+                    ..ContextRef::default()
+                },
+                VISUAL_VIEWPORT_NODE_INDEX,
+                device_viewport,
+                None,
+                left_out,
+            ),
+            Some(subtree) => {
+                if !source.paintable_row_is_populated(subtree) {
+                    return RasterizationOutcome::NotRasterized;
+                }
+                let space = source.paintable_data(subtree).accumulated_visual_context.spatial;
+                let context = ContextRef {
+                    spatial: space,
+                    ..context_around_subtree(&source, &tree, subtree)
+                };
+                let border_box = crate::painting::paintable_geometry::absolute_border_box_rect(&source, subtree);
+                let border_box = FloatRect {
+                    x: to_device_pixels(border_box.x),
+                    y: to_device_pixels(border_box.y),
+                    width: to_device_pixels(border_box.width),
+                    height: to_device_pixels(border_box.height),
+                };
+                let world = WorldTransforms::new(&tree, &scroll_offsets, None);
+                // A group may move while it shows the picture, so it shows some of what is around the viewport too.
+                let (margin_x, margin_y) = (device_viewport.width / 2.0, device_viewport.height / 2.0);
+                let near_viewport = world.bounds_in_space_of_root_rect(
+                    space,
+                    FloatRect {
+                        x: device_viewport.x - margin_x,
+                        y: device_viewport.y - margin_y,
+                        width: device_viewport.width + 2.0 * margin_x,
+                        height: device_viewport.height + 2.0 * margin_y,
+                    },
+                );
+                (tree, context, space, border_box, near_viewport, left_out)
+            }
+        }
+    };
+
+    let mut inputs = inputs.for_frame(frozen.tree_inputs, frozen.root_background_source);
+    inputs.isolated_subtree = subtree;
+    inputs.left_out_subtrees = left_out;
+    let frame = frozen.frame;
+    let (pending, recorder) = crate::paint_stage::paint_thread().run(move || {
+        let (pending, _) = crate::painting::recording_slot::record_frame(frame, &mut recorder, viewport, false, inputs);
+        (pending, recorder)
+    });
+    let output = crate::painting::record::publish::publish_to_host(pending, &recorder, &main_thread, &publish);
+    let display_list = output.display_list();
+
+    let mut bounds = border_box;
+    if subtree.is_some() {
+        let geometry = geometry_inside_context(&tree, &scroll_offsets, context);
+        let border_box_in_raster = geometry
+            .world
+            .bounds_in_root_of_rect_drawn_in(space, border_box)
+            .filter(|rect| !rect.is_empty())
+            .map_or(Reach::Nothing, Reach::Within);
+        let Reach::Within(bounds_of_element) =
+            bounds_of_runs_inside_context(&tree, &display_list.command_runs, context, &geometry)
+                .united(border_box_in_raster)
+        else {
+            return RasterizationOutcome::NotRasterized;
+        };
+        bounds = match near_viewport.map(|near_viewport| bounds_of_element.intersected(near_viewport)) {
+            Some(bounds_near_viewport) if !bounds_near_viewport.is_empty() => bounds_near_viewport,
+            _ => bounds_of_element,
+        };
+    }
+    // The picture starts and ends on whole pixels, so an element that has not moved looks the same in it.
+    let (left, top) = (bounds.x.floor(), bounds.y.floor());
+    let (right, bottom) = ((bounds.x + bounds.width).ceil(), (bounds.y + bounds.height).ceil());
+    let (width, height) = (right - left, bottom - top);
+    if !(width >= 1.0 && height >= 1.0) {
+        return RasterizationOutcome::NotRasterized;
+    }
+    let raster_scale = 1f32
+        .min(MAXIMUM_SNAPSHOT_LENGTH as f32 / width)
+        .min(MAXIMUM_SNAPSHOT_LENGTH as f32 / height);
+    let device_size = libgfx_rust::IntSize {
+        width: ((width * raster_scale).ceil() as i32).max(1),
+        height: ((height * raster_scale).ceil() as i32).max(1),
+    };
+    *out_shown = crate::layout::used_values::FfiCssPixelRect {
+        x: in_css_pixels(left - border_box.x),
+        y: in_css_pixels(top - border_box.y),
+        width: in_css_pixels(width),
+        height: in_css_pixels(height),
+    };
+    // SAFETY: Guaranteed by the caller.
+    let target = unsafe { make_target(make_target_context, device_size) };
+    if target.is_null() {
+        return RasterizationOutcome::NotRasterized;
+    }
+    let inside_context = RasterInsideContext {
+        context,
+        raster_scale,
+        origin: libgfx_rust::FloatPoint {
+            x: left * raster_scale,
+            y: top * raster_scale,
+        },
+    };
+    let root_group_color = output.root_group_color;
+    rasterize(
+        &poster,
+        token,
+        &display_list,
+        tree,
+        scroll_offsets,
+        root_group_color,
+        &output.resources,
+        RasterTarget::BitmapForCompositor(target, Some(inside_context)),
+    )
+}
+
 /// Commits the frame of `host`'s document as the rendering update leaves it to the render owner, with `recorder`, which
 /// samples it beside the event loop at `timestamp`, the time of the document's timeline the update sampled its
 /// animations at, and hands it to the Paint thread, which presents it as `seal` sealed it. The frame flies until the

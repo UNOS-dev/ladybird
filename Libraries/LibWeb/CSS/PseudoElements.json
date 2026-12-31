@@ -197,8 +197,7 @@
     "spec": "https://drafts.csswg.org/css-shadow-1/#slotted-pseudo",
     "type": "function",
     "function-syntax": "<compound-selector>",
-    "is-element-backed": true,
-    "implementation": "element-reference"
+    "is-element-backed": true
   },
   "spelling-error": {
     "spec": "https://drafts.csswg.org/css-pseudo-4/#selectordef-spelling-error",
@@ -218,26 +217,30 @@
   "view-transition": {
     "spec": "https://drafts.csswg.org/css-view-transitions-1/#selectordef-view-transition",
     "is-pseudo-root": true,
-    "implementation": "synthetic"
+    "implementation": "element-reference"
   },
   "view-transition-group": {
     "spec": "https://drafts.csswg.org/css-view-transitions-1/#selectordef-view-transition-group",
     "type": "function",
+    "implementation": "element-reference",
     "function-syntax": "<pt-name-and-class-selector>"
   },
   "view-transition-image-pair": {
     "spec": "https://drafts.csswg.org/css-view-transitions-1/#selectordef-view-transition-image-pair",
     "type": "function",
+    "implementation": "element-reference",
     "function-syntax": "<pt-name-and-class-selector>"
   },
   "view-transition-new": {
     "spec": "https://drafts.csswg.org/css-view-transitions-1/#selectordef-view-transition-new",
     "type": "function",
+    "implementation": "element-reference",
     "function-syntax": "<pt-name-and-class-selector>"
   },
   "view-transition-old": {
     "spec": "https://drafts.csswg.org/css-view-transitions-1/#selectordef-view-transition-old",
     "type": "function",
+    "implementation": "element-reference",
     "function-syntax": "<pt-name-and-class-selector>"
   }
 }

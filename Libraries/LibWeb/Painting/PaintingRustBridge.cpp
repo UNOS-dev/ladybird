@@ -627,6 +627,22 @@ Optional<ElementSnapshot> snapshot_element(Layout::BegunRead const& read, DOM::D
     };
 }
 
+RefPtr<Gfx::Bitmap> picture_element(Layout::BegunRead const& read, DOM::Document& document, Layout::Node const* layout_node, ReadonlySpan<Layout::Node const*> left_out, CSSPixelRect& shown)
+{
+    auto* host = document_host(document);
+    HTML::PaintConfig paint_config { .records_whole_document = layout_node != nullptr };
+    if (auto navigable = document.navigable())
+        paint_config = navigable->stamp_paint_config(paint_config);
+    RecordingInputsStorage storage;
+    fill_recording_inputs(storage, read, document, {}, PaintCommandCacheMode::ReadOnly, paint_config, {});
+    RecordingPublishContext publish_context { host, read };
+    Vector<Compositing::RustFFI::NodeSlotId> left_out_slots;
+    for (auto const* left_out_node : left_out)
+        left_out_slots.append(committed_row_slot(*left_out_node));
+    auto element = layout_node ? committed_row_slot(*layout_node) : Compositing::RustFFI::NodeSlotId { NumericLimits<u32>::max() };
+    return document.page().compositor_host().picture_element(document, *host, read, viewport_row_slot(read, document), storage.inputs, document.text_fragment_ranges(), element, left_out_slots, recording_publish_callbacks(publish_context), shown);
+}
+
 void render_vector_images(Layout::BegunRead const& read, DOM::Document& document)
 {
     RecordingPublishContext publish_context { document_host(document), read };

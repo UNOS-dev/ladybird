@@ -11,6 +11,7 @@ use core::ptr::NonNull;
 use ak::Utf16String;
 use libjs_rust::api::{Gc, MarkedVec, Object};
 use libweb_rust::AnimationRecordRef;
+use libweb_rust::dom::node_class::node_classes;
 use libweb_rust::web_animations::{associated_animations, element_node_document, sort_in_composite_order};
 
 use super::animation::{
@@ -26,6 +27,8 @@ use crate::bindings::dom_node::DomNode;
 use crate::bindings::world::BrandedCallContext;
 use crate::bindings::world::with_call_context;
 use crate::bindings::{Exception, WebIdlResult};
+use crate::dom::document::document_element;
+use crate::view_transition::services::element_of_pseudo_element;
 
 // https://drafts.csswg.org/web-animations-1/#dictdef-keyframeanimationoptions
 pub(crate) struct KeyframeAnimationOptions {
@@ -183,6 +186,10 @@ pub(super) fn sorted_relevant_animations<'vm>(
 ) -> MarkedVec<'vm, AnyAnimation> {
     update_style_of_node_document(core::ptr::from_ref(node.cell()).cast_mut().cast());
     let mut relevant_animations = associated_animations(cx, node.cell(), subtree);
+    // NB: The elements that stand for the view transition pseudo-elements are in a shadow tree of the document element.
+    if subtree && let Some(view_transition) = view_transition_pseudo_element(node, cx) {
+        relevant_animations.extend(associated_animations(cx, view_transition.cell(), true));
+    }
     relevant_animations.retain(AnimationRecordRef::is_exposed_relevant);
 
     sort_in_composite_order(&mut relevant_animations);
@@ -193,4 +200,20 @@ pub(super) fn sorted_relevant_animations<'vm>(
         animations.push(animation_object(vm, animation));
     }
     animations
+}
+
+/// The element that stands for the ::view-transition pseudo-element of the document element, if `node` is that element
+/// or its document.
+fn view_transition_pseudo_element(node: &DomNode, cx: &BrandedCallContext<'_>) -> Option<DomNode> {
+    let host = match node.downcast::<node_classes::Document>() {
+        Some(_) => document_element(node, cx).ok()??,
+        None => *node,
+    };
+    let host = host.downcast::<node_classes::Element>()?;
+    let element = element_of_pseudo_element(
+        NonNull::new(host.as_ptr())?,
+        &Utf16String::from_ascii(b"::view-transition"),
+    )?;
+    // SAFETY: LibWeb returns a live element.
+    unsafe { DomNode::from_ptr(element.as_ptr()) }
 }

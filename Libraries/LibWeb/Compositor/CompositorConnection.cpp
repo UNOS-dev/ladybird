@@ -464,6 +464,27 @@ Optional<Snapshot> CompositorConnection::snapshot_image(Layout::RustFFI::FfiImag
     return Snapshot { *this, token };
 }
 
+RefPtr<Gfx::Bitmap> CompositorConnection::picture_element(DOM::Document const& document, Layout::RustFFI::DocumentHost const& document_host, Layout::BegunRead const& read, Compositing::RustFFI::NodeSlotId viewport, Layout::RustFFI::FfiRecordingInputs const& inputs, ReadonlySpan<GC::Ref<DOM::Range>> text_fragment_ranges, Compositing::RustFFI::NodeSlotId element, ReadonlySpan<Compositing::RustFFI::NodeSlotId> left_out, Layout::RustFFI::FfiRecordingPublishCallbacks const& publish, CSSPixelRect& shown)
+{
+    if (!can_send_message_to_compositor())
+        return {};
+
+    // The compositor draws straight into the picture, so it has to be memory both processes can map.
+    RefPtr<Gfx::Bitmap> picture;
+    auto make_target = [](void* context, Gfx::IntSize size) -> void const* {
+        auto bitmap = Gfx::Bitmap::create_shareable(Gfx::BitmapFormat::BGRA8888, Gfx::AlphaType::Premultiplied, size);
+        if (bitmap.is_error())
+            return nullptr;
+        auto& picture = *static_cast<RefPtr<Gfx::Bitmap>*>(context);
+        picture = bitmap.release_value();
+        return picture.ptr();
+    };
+    auto token = m_next_rasterization_token++;
+    if (!did_rasterize(Layout::RustFFI::render_state_picture_element(m_poster->to_ffi_with_one_reference(), token, &document, &document_host, &read, viewport, inputs, text_fragment_ranges, element, left_out, publish, make_target, &picture, &shown)))
+        return {};
+    return picture;
+}
+
 Optional<Snapshot> CompositorConnection::snapshot_element(DOM::Document const& document, Layout::RustFFI::DocumentHost const& document_host, Layout::BegunRead const& read, Compositing::RustFFI::NodeSlotId viewport, Layout::RustFFI::FfiRecordingInputs const& inputs, ReadonlySpan<GC::Ref<DOM::Range>> text_fragment_ranges, Compositing::RustFFI::NodeSlotId element, Layout::RustFFI::FfiRecordingPublishCallbacks const& publish, Optional<CSSPixelSize> maximum_size, Optional<CSSPixelPoint> point_in_viewport, CSSPixelSize& size, CSSPixelPoint& point_in_raster)
 {
     if (!can_send_message_to_compositor())

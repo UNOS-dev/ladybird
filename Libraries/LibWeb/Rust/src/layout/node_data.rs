@@ -15,7 +15,7 @@ pub const GENERATED_FOR_FIRST_LETTER: u8 = 4;
 pub const GENERATED_FOR_MARKER: u8 = 6;
 /// The last pseudo-element an element holds a box for in its own right; the ones from
 /// `GENERATED_FOR_AFTER` up to it are an element's synthetic pseudo-elements.
-pub const GENERATED_FOR_LAST_SYNTHETIC: u8 = 11;
+pub const GENERATED_FOR_LAST_SYNTHETIC: u8 = 10;
 /// `CSS::PseudoElement::Selection`, as the style engine numbers an element's pseudo-element
 /// records. It generates no box, so no row names it.
 pub const SELECTION_PSEUDO_KIND: u8 = 8;

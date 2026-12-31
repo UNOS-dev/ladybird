@@ -5,7 +5,7 @@
  */
 
 pub(crate) mod document_view_transitions;
-mod services;
+pub(crate) mod services;
 #[allow(
     clippy::module_inception,
     reason = "the module mirrors the specification's ViewTransition interface, which the crate module is named after"

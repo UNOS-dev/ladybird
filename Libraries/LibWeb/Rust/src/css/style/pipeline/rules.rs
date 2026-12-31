@@ -2434,6 +2434,16 @@ impl RuleIndex {
         self.selector_of_entry(entry).targets_view_transition(name, classes)
     }
 
+    /// Whether entry `entry` styles a named view transition pseudo-element only where it is an only child.
+    pub(super) fn entry_styles_only_child(&self, entry: u32) -> bool {
+        !self
+            .selector_of_entry(entry)
+            .first_compound()
+            .simple_selectors
+            .after_first()
+            .is_empty()
+    }
+
     /// The arena holding the selector of entry `entry`.
     pub(super) fn arena_of_entry(&self, entry: u32) -> &crate::css::selector::SelectorListRef {
         let space = self.space_of_entry(entry);

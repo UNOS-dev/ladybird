@@ -301,6 +301,24 @@ pub unsafe extern "C" fn rust_dom_process_top_layer_removals(document: &NodeCell
     process_top_layer_removals(&mut main_thread, document);
 }
 
+/// Adds `element`, which the top layer of its document does not contain, to it, or removes it at once.
+/// https://drafts.csswg.org/css-position-4/#add-an-element-to-the-top-layer
+/// https://drafts.csswg.org/css-position-4/#remove-an-element-from-the-top-layer-immediately
+///
+/// # Safety
+///
+/// The element must be live, and the call must be made on the main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rust_dom_set_in_top_layer(element: &NodeCell, in_top_layer: bool) {
+    // SAFETY: Guaranteed by the caller.
+    let (mut main_thread, element) = unsafe { main_thread_and_node(element) };
+    if in_top_layer {
+        add_an_element_to_the_top_layer(&mut main_thread, element);
+    } else if is_contained_in_top_layer(element) {
+        remove_an_element_from_the_top_layer_immediately(&mut main_thread, element);
+    }
+}
+
 /// The top layer of `document`, as `count` GC::Member<Node>s of elements, in order, for C++, which reads them while
 /// the top layer does not change.
 /// https://drafts.csswg.org/css-position-4/#document-top-layer

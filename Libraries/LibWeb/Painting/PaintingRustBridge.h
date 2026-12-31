@@ -70,6 +70,9 @@ WEB_API Optional<DisplayListRecording> start_rust_display_list_recording(Layout:
 // Has the compositor keep a snapshot of the box `layout_node` of the document alone, scaled down to fit in
 // `maximum_size`, if given. Returns the snapshot, its size after that scale, and where `point_in_viewport` lands in it.
 WEB_API Optional<ElementSnapshot> snapshot_element(Layout::BegunRead const&, DOM::Document&, Layout::Node const&, Optional<CSSPixelSize> maximum_size = {}, Optional<CSSPixelPoint> point_in_viewport = {});
+// Has the compositor draw a picture of the box `layout_node` of the document alone, or of all the viewport shows if it is
+// null, without the boxes left out. Returns the picture and what it shows, against the border box or the viewport.
+RefPtr<Gfx::Bitmap> picture_element(Layout::BegunRead const&, DOM::Document&, Layout::Node const* layout_node, ReadonlySpan<Layout::Node const*> left_out, CSSPixelRect& shown);
 // Commits the navigable's next frame, which keeps the display list the compositor has, to the render owner, which
 // presents it with `presentation` beside the event loop.
 WEB_API void commit_unrecorded_frame(Layout::BegunRead const&, DOM::Document&, Compositor::FlightPresentation presentation);

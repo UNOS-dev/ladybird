@@ -16,6 +16,8 @@ Audio
 AudioBuffer
 AudioBufferSourceNode
 AudioContext
+AudioData
+AudioDecoder
 AudioDestinationNode
 AudioListener
 AudioNode
@@ -168,6 +170,8 @@ DragEvent
 DynamicsCompressorNode
 Element
 ElementInternals
+EncodedAudioChunk
+EncodedVideoChunk
 Error
 ErrorEvent
 EvalError
@@ -633,6 +637,9 @@ UserActivation
 VTTCue
 VTTRegion
 ValidityState
+VideoColorSpace
+VideoDecoder
+VideoFrame
 VideoPlaybackQuality
 VideoTrack
 VideoTrackList

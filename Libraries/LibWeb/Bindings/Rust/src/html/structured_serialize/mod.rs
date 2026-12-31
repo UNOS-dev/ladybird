@@ -66,6 +66,8 @@ use crate::html::structured_serialize::writer::StructuredSerializeWriter;
 use crate::streams::readable_stream::ReadableStream;
 use crate::streams::transform_stream::TransformStream;
 use crate::streams::writable_stream::WritableStream;
+use crate::web_codecs::audio_data::AudioData;
+use crate::web_codecs::video_frame::VideoFrame;
 
 /// The types of the data holders of a transfer, which only IPC carries.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -79,6 +81,8 @@ enum TransferType {
     TransformStream = 6,
     ImageBitmap = 7,
     OffscreenCanvas = 8,
+    AudioData = 9,
+    VideoFrame = 10,
 }
 
 impl TransferType {
@@ -92,6 +96,8 @@ impl TransferType {
             6 => Self::TransformStream,
             7 => Self::ImageBitmap,
             8 => Self::OffscreenCanvas,
+            9 => Self::AudioData,
+            10 => Self::VideoFrame,
             _ => return None,
         })
     }
@@ -106,6 +112,8 @@ enum TransferablePlatformObject {
     TransformStream(Ref<TransformStream>),
     ImageBitmap(Ref<ImageBitmap>),
     OffscreenCanvas(Ref<OffscreenCanvas>),
+    AudioData(Ref<AudioData>),
+    VideoFrame(Ref<VideoFrame>),
 }
 
 impl TransferablePlatformObject {
@@ -126,6 +134,12 @@ impl TransferablePlatformObject {
         if let Some(image_bitmap) = implementation_if_wrapper(object) {
             return Some(Self::ImageBitmap(image_bitmap));
         }
+        if let Some(audio_data) = implementation_if_wrapper(object) {
+            return Some(Self::AudioData(audio_data));
+        }
+        if let Some(video_frame) = implementation_if_wrapper(object) {
+            return Some(Self::VideoFrame(video_frame));
+        }
         implementation_if_wrapper(object).map(Self::OffscreenCanvas)
     }
 
@@ -138,6 +152,8 @@ impl TransferablePlatformObject {
             Self::TransformStream(_) => TransferType::TransformStream,
             Self::ImageBitmap(_) => TransferType::ImageBitmap,
             Self::OffscreenCanvas(_) => TransferType::OffscreenCanvas,
+            Self::AudioData(_) => TransferType::AudioData,
+            Self::VideoFrame(_) => TransferType::VideoFrame,
         }
     }
 
@@ -150,6 +166,8 @@ impl TransferablePlatformObject {
             Self::TransformStream(stream) => stream.detached().get(),
             Self::ImageBitmap(image_bitmap) => image_bitmap.detached().get(),
             Self::OffscreenCanvas(offscreen_canvas) => offscreen_canvas.detached().get(),
+            Self::AudioData(audio_data) => audio_data.detached().get(),
+            Self::VideoFrame(video_frame) => video_frame.detached().get(),
         }
     }
 
@@ -161,6 +179,8 @@ impl TransferablePlatformObject {
             Self::TransformStream(stream) => stream.detached().set(true),
             Self::ImageBitmap(image_bitmap) => image_bitmap.detached().set(true),
             Self::OffscreenCanvas(offscreen_canvas) => offscreen_canvas.detached().set(true),
+            Self::AudioData(audio_data) => audio_data.detached().set(true),
+            Self::VideoFrame(video_frame) => video_frame.detached().set(true),
         }
     }
 
@@ -175,6 +195,8 @@ impl TransferablePlatformObject {
             Self::OffscreenCanvas(offscreen_canvas) => {
                 OffscreenCanvas::transfer_steps(&offscreen_canvas, cx, data_holder)
             }
+            Self::AudioData(audio_data) => AudioData::transfer_steps(&audio_data, cx, data_holder),
+            Self::VideoFrame(video_frame) => VideoFrame::transfer_steps(&video_frame, cx, data_holder),
         }
     }
 }
@@ -188,6 +210,8 @@ fn transferable_interface_name(transfer_type: TransferType) -> Option<u16> {
         TransferType::TransformStream => TransformStream::INTERFACE_NAME,
         TransferType::ImageBitmap => ImageBitmap::INTERFACE_NAME,
         TransferType::OffscreenCanvas => OffscreenCanvas::INTERFACE_NAME,
+        TransferType::AudioData => AudioData::INTERFACE_NAME,
+        TransferType::VideoFrame => VideoFrame::INTERFACE_NAME,
         TransferType::ArrayBuffer | TransferType::ResizableArrayBuffer => return None,
     })
 }
@@ -2003,6 +2027,8 @@ pub(crate) fn structured_deserialize_with_transfer_internal(
             TransferType::TransformStream => receive_transferred::<TransformStream>(cx, data_holder)?,
             TransferType::ImageBitmap => receive_transferred::<ImageBitmap>(cx, data_holder)?,
             TransferType::OffscreenCanvas => receive_transferred::<OffscreenCanvas>(cx, data_holder)?,
+            TransferType::AudioData => receive_transferred::<AudioData>(cx, data_holder)?,
+            TransferType::VideoFrame => receive_transferred::<VideoFrame>(cx, data_holder)?,
             TransferType::ArrayBuffer | TransferType::ResizableArrayBuffer => {
                 unreachable!("the type names an interface")
             }

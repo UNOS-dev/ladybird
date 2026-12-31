@@ -12,6 +12,7 @@ use crate::remote_audio_encoder::RemoteAudioEncoder;
 use crate::remote_live_audio_source::RemoteLiveAudioSource;
 use crate::remote_live_picture_source::RemoteLivePictureSource;
 use crate::remote_media_stream::RemoteMediaStream;
+use crate::remote_page_decoder::{DecodedPicture, DecodedSamples, PageDecoderReport, RemotePageDecoder};
 use crate::remote_playback_manager::RemotePlaybackManager;
 use crate::remote_video_encoder::RemoteVideoEncoder;
 use ak::error::Error;
@@ -160,6 +161,7 @@ pub struct Client {
     live_picture_sources: RefCell<HashMap<u64, Weak<RemoteLivePictureSource>>>,
     audio_encoders: RefCell<HashMap<u64, Weak<RemoteAudioEncoder>>>,
     video_encoders: RefCell<HashMap<u64, Weak<RemoteVideoEncoder>>>,
+    page_decoders: RefCell<HashMap<u64, Weak<RemotePageDecoder>>>,
     idle_timer: RefCell<Option<Timer>>,
 }
 
@@ -229,6 +231,7 @@ impl Client {
                 live_picture_sources: RefCell::default(),
                 audio_encoders: RefCell::default(),
                 video_encoders: RefCell::new(HashMap::new()),
+                page_decoders: RefCell::default(),
                 idle_timer: RefCell::new(None),
             }
         })
@@ -325,6 +328,10 @@ impl Client {
             encoder.connection_lost();
         }
         self.audio_encoders.borrow_mut().clear();
+        let page_decoders = self.page_decoders.take();
+        for decoder in page_decoders.values().filter_map(Weak::upgrade) {
+            decoder.connection_lost();
+        }
         let audio_sources = std::mem::take(&mut *self.live_audio_sources.borrow_mut());
         for source in audio_sources.values().filter_map(Weak::upgrade) {
             source.connection_lost();
@@ -681,6 +688,22 @@ impl Client {
         self.update_idle_timer();
     }
 
+    pub(crate) fn register_page_decoder(&self, decoder: &Rc<RemotePageDecoder>) {
+        self.page_decoders
+            .borrow_mut()
+            .insert(decoder.id(), Rc::downgrade(decoder));
+        self.update_idle_timer();
+    }
+
+    pub(crate) fn unregister_page_decoder(&self, decoder_id: u64) {
+        self.page_decoders.borrow_mut().remove(&decoder_id);
+        self.update_idle_timer();
+    }
+
+    fn page_decoder(&self, decoder_id: u64) -> Option<Rc<RemotePageDecoder>> {
+        self.page_decoders.borrow().get(&decoder_id).and_then(Weak::upgrade)
+    }
+
     fn update_idle_timer(&self) {
         let is_idle = || {
             if !self.media_streams.borrow().is_empty()
@@ -689,6 +712,7 @@ impl Client {
                 || !self.live_picture_sources.borrow().is_empty()
                 || !self.audio_encoders.borrow().is_empty()
                 || !self.video_encoders.borrow().is_empty()
+                || !self.page_decoders.borrow().is_empty()
             {
                 return false;
             }
@@ -1038,6 +1062,53 @@ impl media_client::Handler for MessagesFromServer {
             .and_then(Weak::upgrade);
         if let Some(encoder) = encoder {
             encoder.frame_encoded(message.is_keyframe, message.captured_at, &message.data);
+        }
+        Ok(())
+    }
+
+    fn page_decoder_chunk_taken(
+        &mut self,
+        message: media_client::messages::PageDecoderChunkTaken,
+    ) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.client.page_decoder(message.decoder_id) {
+            decoder.report(PageDecoderReport::ChunkTaken);
+        }
+        Ok(())
+    }
+
+    fn page_decoder_video_frame_decoded(
+        &mut self,
+        message: media_client::messages::PageDecoderVideoFrameDecoded,
+    ) -> Result<(), Misbehavior> {
+        let picture = DecodedPicture::from_server(message.metadata, &message.planes)
+            .ok_or(Misbehavior("Invalid decoded picture"))?;
+        if let Some(decoder) = self.client.page_decoder(message.decoder_id) {
+            decoder.report_output(PageDecoderReport::Picture(picture));
+        }
+        Ok(())
+    }
+
+    fn page_decoder_audio_decoded(
+        &mut self,
+        message: media_client::messages::PageDecoderAudioDecoded,
+    ) -> Result<(), Misbehavior> {
+        let samples = DecodedSamples::from_server(&message).ok_or(Misbehavior("Invalid decoded audio"))?;
+        if let Some(decoder) = self.client.page_decoder(message.decoder_id) {
+            decoder.report_output(PageDecoderReport::Samples(samples));
+        }
+        Ok(())
+    }
+
+    fn page_decoder_flushed(&mut self, message: media_client::messages::PageDecoderFlushed) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.client.page_decoder(message.decoder_id) {
+            decoder.report(PageDecoderReport::Flushed(message.flush_id));
+        }
+        Ok(())
+    }
+
+    fn page_decoder_failed(&mut self, message: media_client::messages::PageDecoderFailed) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.client.page_decoder(message.decoder_id) {
+            decoder.report(PageDecoderReport::Failed(message.error));
         }
         Ok(())
     }

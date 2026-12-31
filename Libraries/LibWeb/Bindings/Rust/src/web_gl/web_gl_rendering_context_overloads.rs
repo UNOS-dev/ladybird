@@ -28,10 +28,10 @@ use crate::bindings::world::BrandedCallContext;
 use crate::html::image_bitmap::ImageBitmap;
 use crate::html::image_data::ImageData;
 use crate::html::offscreen_canvas::OffscreenCanvas;
+use crate::web_codecs::video_frame::VideoFrame;
 use crate::webidl::buffers::AllowSharedBufferSource;
 
 /// https://registry.khronos.org/webgl/specs/latest/1.0/#5.14.8
-// FIXME: VideoFrame
 pub(crate) enum TexImageSource {
     ImageBitmap(Ref<ImageBitmap>),
     ImageData(Ref<ImageData>),
@@ -39,6 +39,7 @@ pub(crate) enum TexImageSource {
     HTMLCanvasElement(CppInterface),
     HTMLVideoElement(CppInterface),
     OffscreenCanvas(Ref<OffscreenCanvas>),
+    VideoFrame(Ref<VideoFrame>),
 }
 
 pub(crate) enum Int32List {

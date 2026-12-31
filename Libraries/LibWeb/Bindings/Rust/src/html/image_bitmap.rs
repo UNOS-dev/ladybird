@@ -28,6 +28,7 @@ use crate::file_api::blob::AnyBlob;
 use crate::html::image_data::ImageData;
 use crate::html::offscreen_canvas::OffscreenCanvas;
 use crate::html::predefined_color_space::PredefinedColorSpace;
+use crate::web_codecs::video_frame::VideoFrame;
 
 /// The Gfx::ColorSpace of a frame as Libraries/LibWeb/HTML/ImageBitmap.cpp hands it over and reads it, with the bytes
 /// of an ICC profile that borrow from the frame or from the caller.
@@ -190,6 +191,77 @@ fn frame_color_space(frame: &ImageFrameHandle) -> FrameColorSpace {
     // SAFETY: The handle keeps the frame live.
     unsafe { web_image_bitmap_frame_color_space(frame.as_raw(), &mut color_space) };
     color_space
+}
+
+/// A Gfx::BitmapFormat, whose values C++ passes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub(crate) enum BitmapFormat {
+    BGRx8888 = 1,
+    BGRA8888 = 2,
+    RGBx8888 = 3,
+    RGBA8888 = 4,
+}
+
+impl BitmapFormat {
+    pub(crate) fn from_value(value: i32) -> Option<Self> {
+        [Self::BGRx8888, Self::BGRA8888, Self::RGBx8888, Self::RGBA8888]
+            .into_iter()
+            .find(|format| *format as i32 == value)
+    }
+}
+
+fn create_frame(pixels: &FramePixels) -> Option<ImageFrameHandle> {
+    let mut exception = HookException::new();
+    let mut frame = core::ptr::null_mut();
+    // SAFETY: The pixels are lent for the call, which hands over a frame that it allocated with new.
+    unsafe {
+        if !web_image_bitmap_create_frame(&raw mut exception, pixels, &mut frame) {
+            return None;
+        }
+        BitmapData::from_handed_over_frame(frame).map(|bitmap| bitmap.frame)
+    }
+}
+
+/// A frame with a copy of the pixels, which are in sRGB and whose alpha is not premultiplied, or nothing if there is no
+/// memory for it.
+pub(crate) fn frame_of_pixels(
+    width: i32,
+    height: i32,
+    pitch: usize,
+    format: BitmapFormat,
+    pixels: &[u8],
+) -> Option<ImageFrameHandle> {
+    create_frame(&FramePixels {
+        width,
+        height,
+        pitch: pitch as u64,
+        format: format as i32,
+        alpha_type: ALPHA_TYPE_UNPREMULTIPLIED,
+        data: pixels.as_ptr(),
+        data_size: pixels.len(),
+        color_space: FrameColorSpace::SRGB,
+    })
+}
+
+/// A frame of another size with a copy of the pixels, which are as those of the given frame and in rows without padding
+/// between them, or nothing if there is no memory for it.
+pub(crate) fn frame_with_pixels(
+    frame: &ImageFrameHandle,
+    width: i32,
+    height: i32,
+    pixels: &[u8],
+) -> Option<ImageFrameHandle> {
+    create_frame(&FramePixels {
+        width,
+        height,
+        pitch: width as u64 * BYTES_PER_PIXEL as u64,
+        format: frame.bitmap_format_value(),
+        alpha_type: frame.alpha_type_value(),
+        data: pixels.as_ptr(),
+        data_size: pixels.len(),
+        color_space: frame_color_space(frame),
+    })
 }
 
 /// The pixels of the frame in rows `minimum_pitch()` bytes apart, so that what is written does not depend on how far
@@ -599,6 +671,7 @@ pub(crate) enum ImageBitmapSource {
     HTMLCanvasElement(CppInterface),
     ImageBitmap(Ref<ImageBitmap>),
     OffscreenCanvas(Ref<OffscreenCanvas>),
+    VideoFrame(Ref<VideoFrame>),
     Blob(AnyBlob),
     ImageData(Ref<ImageData>),
 }

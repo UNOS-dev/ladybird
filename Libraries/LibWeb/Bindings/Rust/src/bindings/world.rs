@@ -40,7 +40,7 @@ use core::marker::PhantomData;
 
 use ak::{Utf16FlyString, Utf16String};
 use libjs_rust::api::{
-    self as raw, Array, Gc, MarkedVec, PropertyKey, ThrowCompletionOr, Trace, Visitor, Vm,
+    self as raw, Array, CellRoot, Gc, MarkedVec, PromiseCapability, PropertyKey, ThrowCompletionOr, Trace, Visitor, Vm,
     create_iterator_result_object,
 };
 use libweb_rust::dom::bindings::OnMainThreadByContract;
@@ -357,6 +357,19 @@ impl From<raw::Value> for StoredValue {
 impl ToJs for StoredValue {
     fn to_js(self, cx: &BrandedCallContext<'_>) -> ThrowCompletionOr<raw::Value> {
         Ok(cx.with_brand(|cx| self.load(cx).raw()))
+    }
+}
+
+/// Keeps a promise alive that nothing traced holds, while work that settles it is pending.
+pub(crate) struct PromiseRoot(CellRoot<PromiseCapability>);
+
+impl PromiseRoot {
+    pub(crate) fn new(promise: StoredPromise) -> Self {
+        Self(CellRoot::new(promise.0))
+    }
+
+    pub(crate) fn promise(&self) -> StoredPromise {
+        StoredPromise(self.0.cell())
     }
 }
 

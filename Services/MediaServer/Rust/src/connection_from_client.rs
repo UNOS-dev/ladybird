@@ -14,6 +14,7 @@ use crate::live_audio_source::LiveAudioSource;
 use crate::live_picture_source::LivePictureSource;
 use crate::media_source_extensions::source_buffer_processor::{Command, commands};
 use crate::media_support::{file_media_support, trim_whitespace};
+use crate::page_decoder::{PageDecoder, PageDecoderConfiguration};
 use crate::playback_manager::{PlaybackManager, PlaybackManagerVideoEdgeRegistry};
 use crate::playback_session::PlaybackSession;
 use crate::query_workers::query_workers;
@@ -93,6 +94,7 @@ pub struct ConnectionFromClient {
     audio_sources: RefCell<HashMap<u64, LiveAudioSource>>,
     picture_sources: RefCell<HashMap<u64, Rc<LivePictureSource>>>,
     video_encoders: RefCell<HashMap<u64, Rc<VideoEncoder>>>,
+    page_decoders: RefCell<HashMap<u64, PageDecoder>>,
 
     thread_pool_work_limit: thread_pool::WorkLimit,
 
@@ -136,6 +138,7 @@ const MAXIMUM_PLAYBACK_SESSIONS_PER_CLIENT: usize = 1024;
 const MAXIMUM_MEDIA_STREAMS_PER_CLIENT: usize = 1024;
 const MAXIMUM_PICTURE_SOURCES_PER_CLIENT: usize = 256;
 const MAXIMUM_VIDEO_ENCODERS_PER_CLIENT: usize = 64;
+const MAXIMUM_PAGE_DECODERS_PER_CLIENT: usize = 64;
 
 impl ConnectionFromClient {
     // The messages of the connection are dispatched on the event loop, whose thread this must be.
@@ -164,6 +167,7 @@ impl ConnectionFromClient {
                 audio_sources: RefCell::new(HashMap::new()),
                 picture_sources: RefCell::new(HashMap::new()),
                 video_encoders: RefCell::new(HashMap::new()),
+                page_decoders: RefCell::default(),
                 media_streams: RefCell::new(HashMap::new()),
                 video_presentation_connection: RefCell::new(None),
                 next_video_presentation_channel_id: Cell::new(0),
@@ -199,6 +203,7 @@ impl ConnectionFromClient {
 
     fn die(&self) {
         self.video_encoders.borrow_mut().clear();
+        self.page_decoders.borrow_mut().clear();
         self.audio_encoders.borrow_mut().clear();
         self.audio_sources.borrow_mut().clear();
         self.picture_sources.borrow_mut().clear();
@@ -1123,6 +1128,65 @@ impl media_server::Handler for Rc<ConnectionFromClient> {
     ) -> Result<(), Misbehavior> {
         if let Some(encoder) = self.video_encoders.borrow().get(&message.encoder_id) {
             encoder.request_keyframe();
+        }
+        Ok(())
+    }
+
+    fn create_page_decoder(&mut self, message: messages::CreatePageDecoder) -> Result<(), Misbehavior> {
+        let decoder_id = message.decoder_id;
+        let mut decoders = self.page_decoders.borrow_mut();
+        if decoders.contains_key(&decoder_id) {
+            return Err(Misbehavior("Duplicate page decoder ID"));
+        }
+        // NB: Pages choose how many decoders they make and of what, so neither is the renderer's fault.
+        let refusal = if decoders.len() >= MAXIMUM_PAGE_DECODERS_PER_CLIENT {
+            "Too many decoders are in use"
+        } else if let Some(codec) =
+            parse_codec_parameters_string(&message.codecs_parameter.into_string().unwrap_or_default())
+        {
+            let configuration = PageDecoderConfiguration {
+                codec,
+                codec_configuration: message.codec_configuration,
+                sample_rate: message.sample_rate,
+                channel_count: message.channel_count,
+            };
+            decoders.insert(
+                decoder_id,
+                PageDecoder::new(decoder_id, configuration, self.connection.clone()),
+            );
+            return Ok(());
+        } else {
+            "The codec is not known"
+        };
+        let _ = self.connection.post(client_messages::PageDecoderFailed {
+            decoder_id,
+            error: DecoderError::with_description(DecoderErrorCategory::NotImplemented, refusal),
+        });
+        Ok(())
+    }
+
+    fn destroy_page_decoder(&mut self, message: messages::DestroyPageDecoder) -> Result<(), Misbehavior> {
+        self.page_decoders.borrow_mut().remove(&message.decoder_id);
+        Ok(())
+    }
+
+    fn decode_in_page_decoder(&mut self, message: messages::DecodeInPageDecoder) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.page_decoders.borrow().get(&message.decoder_id) {
+            decoder.decode(message.is_keyframe, message.timestamp, message.duration, message.data);
+        }
+        Ok(())
+    }
+
+    fn flush_page_decoder(&mut self, message: messages::FlushPageDecoder) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.page_decoders.borrow().get(&message.decoder_id) {
+            decoder.flush(message.flush_id);
+        }
+        Ok(())
+    }
+
+    fn page_decoder_output_taken(&mut self, message: messages::PageDecoderOutputTaken) -> Result<(), Misbehavior> {
+        if let Some(decoder) = self.page_decoders.borrow().get(&message.decoder_id) {
+            decoder.output_taken();
         }
         Ok(())
     }

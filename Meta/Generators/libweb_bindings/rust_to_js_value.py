@@ -25,6 +25,8 @@ from Generators.libweb_bindings.rust_types import rust_enumeration_variant
 from Generators.libweb_bindings.rust_types import rust_type
 from Generators.libweb_bindings.rust_types import rust_union_path
 from Generators.libweb_bindings.rust_types import rust_union_variant
+from Generators.libweb_bindings.rust_types import runtime_union_type
+from Generators.libweb_bindings.rust_types import union_member_types
 from Utils.webidl_parser import Dictionary
 from Utils.webidl_parser import Enumeration
 from Utils.webidl_parser import IDLParameterizedType
@@ -122,11 +124,13 @@ def write_union_to_js(out: TextIO, context: GenerationContext, union_type: IDLUn
     named as the type of the member and holding its IDL value."""
     what = f"the union {union_type}"
     path = rust_union_path(union_type, context, what)
-    arms = "".join(
-        f"""                Self::{rust_union_variant(member_type)}(value) => {rust_to_js_value(member_type, "value", "cx", context, what)},
-"""
-        for member_type in union_type.flattened_member_types()
-    )
+    arms = ""
+    for member_type in union_member_types(union_type, context):
+        # NB: The union of the views is one member of the enum, of the type that the bindings runtime has for it.
+        runtime_type = runtime_union_type(member_type, context)
+        variant = rust_union_variant(member_type) if runtime_type is None else runtime_type
+        conversion = rust_to_js_value(member_type, "value", "cx", context, what)
+        arms += f"                Self::{variant}(value) => {conversion},\n"
     out.write(
         f"""
     /// The conversion of the union {union_type}, https://webidl.spec.whatwg.org/#js-union

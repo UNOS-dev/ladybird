@@ -1,0 +1,40 @@
+// https://w3c.github.io/webcodecs/#audiodecoder
+[Exposed=(Window,DedicatedWorker), SecureContext, ImplementedIn=Rust]
+interface AudioDecoder : EventTarget {
+    constructor(AudioDecoderInit init);
+
+    readonly attribute CodecState state;
+    readonly attribute unsigned long decodeQueueSize;
+    attribute EventHandler ondequeue;
+
+    undefined configure(AudioDecoderConfig config);
+    undefined decode(EncodedAudioChunk chunk);
+    [CreatesPromise] Promise<undefined> flush();
+    undefined reset();
+    undefined close();
+
+    [CreatesPromise] static Promise<AudioDecoderSupport> isConfigSupported(AudioDecoderConfig config);
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-audiodecoderinit
+dictionary AudioDecoderInit {
+    required AudioDataOutputCallback output;
+    required WebCodecsErrorCallback error;
+};
+
+// https://w3c.github.io/webcodecs/#callbackdef-audiodataoutputcallback
+callback AudioDataOutputCallback = undefined (AudioData output);
+
+// https://w3c.github.io/webcodecs/#dictdef-audiodecodersupport
+dictionary AudioDecoderSupport {
+    boolean supported;
+    AudioDecoderConfig config;
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-audiodecoderconfig
+dictionary AudioDecoderConfig {
+    required DOMString codec;
+    required [EnforceRange] unsigned long sampleRate;
+    required [EnforceRange] unsigned long numberOfChannels;
+    AllowSharedBufferSource description;
+};

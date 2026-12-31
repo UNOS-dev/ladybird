@@ -19,6 +19,7 @@ pub mod remote_live_audio_source;
 pub mod remote_live_picture_source;
 pub mod remote_live_source;
 pub mod remote_media_stream;
+pub mod remote_page_decoder;
 pub mod remote_playback_manager;
 pub mod remote_source_buffer;
 pub mod remote_video_encoder;

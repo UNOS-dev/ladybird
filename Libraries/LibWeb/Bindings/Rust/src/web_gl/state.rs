@@ -636,6 +636,15 @@ impl ContextState {
             TexImageSource::OffscreenCanvas(object) => format_and_type_upload_images
                 .then(|| object.get_srgb_frame_from_surface().map(Frame::Image))
                 .flatten(),
+            // FIXME: Give the texture the display size of the frame where that is another than the size of its picture.
+            TexImageSource::VideoFrame(video_frame) => match video_frame.image() {
+                Some(image_frame) => format_and_type_upload_images.then_some(Frame::Image(image_frame)),
+                // If this function is called with a VideoFrame that has been closed, an INVALID_VALUE error is generated.
+                None => {
+                    self.set_error(GL_INVALID_VALUE);
+                    return Ok(None);
+                }
+            },
             TexImageSource::HTMLVideoElement(object) => format_and_type_upload_images
                 .then(|| capture_video_frame(object).map(Frame::Video))
                 .flatten(),
@@ -938,7 +947,8 @@ fn reject_texture_image_source_that_is_not_origin_clean(source: &TexImageSource)
 fn tex_image_source_is_not_origin_clean(source: &TexImageSource) -> bool {
     match *source {
         TexImageSource::ImageBitmap(image_bitmap) => !image_bitmap.origin_clean(),
-        TexImageSource::ImageData(_) => false,
+        // NB: A VideoFrame is only made of an image that is origin-clean.
+        TexImageSource::ImageData(_) | TexImageSource::VideoFrame(_) => false,
         TexImageSource::HTMLImageElement(object) => CanvasImageSourceKind::HTMLImageElement.is_not_origin_clean(object),
         TexImageSource::HTMLCanvasElement(object) => {
             CanvasImageSourceKind::HTMLCanvasElement.is_not_origin_clean(object)

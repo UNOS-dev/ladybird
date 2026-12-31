@@ -20,6 +20,7 @@ use crate::bindings::{Exception, WebIdlResult};
 use crate::canvas_2d::canvas::{CanvasImageSourceKind, Usability, capture_video_frame};
 use crate::canvas_2d::context::{CanvasKind, ContextState, RenderingContext2D};
 use crate::canvas_2d::float;
+use crate::web_codecs::video_frame::VideoFrame;
 
 /// The union CanvasImageSource of HTML/Canvas/CanvasDrawImage.idl, whose members the bindings convert.
 #[derive(Clone, Copy)]
@@ -30,6 +31,7 @@ pub(crate) enum CanvasImageSource {
     HTMLCanvasElement(CppInterface),
     ImageBitmap(Ref<ImageBitmap>),
     OffscreenCanvas(Ref<OffscreenCanvas>),
+    VideoFrame(Ref<VideoFrame>),
 }
 
 impl CanvasImageSource {
@@ -40,7 +42,7 @@ impl CanvasImageSource {
             Self::SVGImageElement(source) => Some((source, CanvasImageSourceKind::SVGImageElement)),
             Self::HTMLVideoElement(source) => Some((source, CanvasImageSourceKind::HTMLVideoElement)),
             Self::HTMLCanvasElement(source) => Some((source, CanvasImageSourceKind::HTMLCanvasElement)),
-            Self::ImageBitmap(_) | Self::OffscreenCanvas(_) => None,
+            Self::ImageBitmap(_) | Self::OffscreenCanvas(_) | Self::VideoFrame(_) => None,
         }
     }
 
@@ -59,10 +61,18 @@ impl CanvasImageSource {
                 }
             }
             // ImageBitmap
-            // FIXME: VideoFrame
+            // VideoFrame
+            // If image's [[Detached]] internal slot value is set to true, then throw an "InvalidStateError" DOMException.
             Self::ImageBitmap(image_bitmap) => {
                 if image_bitmap.is_detached() {
                     Usability::InvalidState(Utf16String::from_ascii(b"Image bitmap is detached"))
+                } else {
+                    Usability::Good
+                }
+            }
+            Self::VideoFrame(video_frame) => {
+                if video_frame.is_detached() {
+                    Usability::InvalidState(Utf16String::from_ascii(b"Video frame is closed"))
                 } else {
                     Usability::Good
                 }
@@ -94,6 +104,10 @@ impl CanvasImageSource {
                     i32::try_from(image_bitmap.height_of_bitmap()).unwrap_or(i32::MAX),
                 ),
             },
+            Self::VideoFrame(video_frame) => {
+                let size = video_frame.display_size();
+                (size.width, size.height)
+            }
             _ => {
                 let (source, kind) = self.cpp_source().expect("the image source is implemented in C++");
                 kind.size(source, default_object_size)
@@ -110,6 +124,8 @@ impl CanvasImageSource {
             // ImageBitmap
             // image's bitmap's origin-clean flag is false.
             Self::ImageBitmap(image_bitmap) => !image_bitmap.origin_clean(),
+            // NB: A VideoFrame is only made of an image that is origin-clean.
+            Self::VideoFrame(_) => false,
             _ => {
                 let (source, kind) = self.cpp_source().expect("the image source is implemented in C++");
                 kind.is_not_origin_clean(source)
@@ -122,6 +138,7 @@ impl CanvasImageSource {
     pub(crate) fn frame(self) -> Option<ImageFrameHandle> {
         match self {
             Self::ImageBitmap(image_bitmap) => image_bitmap.frame(),
+            Self::VideoFrame(video_frame) => video_frame.image(),
             Self::OffscreenCanvas(offscreen_canvas) => offscreen_canvas.get_frame_from_surface(),
             Self::HTMLVideoElement(_) => unreachable!("a video is drawn by its frames, which it holds"),
             _ => {
@@ -140,6 +157,20 @@ impl CanvasImageSource {
         transform: AffineTransform,
         canvas_size: IntSize,
     ) -> Option<(ImageFrameHandle, FloatRect)> {
+        if let Self::VideoFrame(video_frame) = self {
+            // The source rectangle is of the frame at its display size, which its image need not have.
+            let frame = video_frame.image()?;
+            let size = video_frame.display_size();
+            let scale_x = frame.width() as f32 / size.width as f32;
+            let scale_y = frame.height() as f32 / size.height as f32;
+            let frame_source_rect = FloatRect::new(
+                source_rect.x * scale_x,
+                source_rect.y * scale_y,
+                source_rect.width * scale_x,
+                source_rect.height * scale_y,
+            );
+            return Some((frame, frame_source_rect));
+        }
         let (Self::HTMLImageElement(source) | Self::SVGImageElement(source)) = self else {
             return self.frame().map(|frame| (frame, source_rect));
         };

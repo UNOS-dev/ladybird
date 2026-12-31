@@ -31,6 +31,7 @@ pub mod live_demuxer;
 mod live_picture_source;
 pub mod media_source_extensions;
 pub mod media_support;
+mod page_decoder;
 mod picture_feed;
 pub mod playback_manager;
 pub mod playback_session;

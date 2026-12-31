@@ -1,0 +1,48 @@
+// https://w3c.github.io/webcodecs/#audiodata
+[Exposed=(Window,DedicatedWorker), Serializable, Transferable, ImplementedIn=Rust]
+interface AudioData {
+    constructor(AudioDataInit init);
+
+    readonly attribute AudioSampleFormat? format;
+    readonly attribute float sampleRate;
+    readonly attribute unsigned long numberOfFrames;
+    readonly attribute unsigned long numberOfChannels;
+    readonly attribute unsigned long long duration;
+    readonly attribute long long timestamp;
+
+    unsigned long allocationSize(AudioDataCopyToOptions options);
+    undefined copyTo(AllowSharedBufferSource destination, AudioDataCopyToOptions options);
+    AudioData clone();
+    undefined close();
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-audiodatainit
+dictionary AudioDataInit {
+    required AudioSampleFormat format;
+    required float sampleRate;
+    required [EnforceRange] unsigned long numberOfFrames;
+    required [EnforceRange] unsigned long numberOfChannels;
+    required [EnforceRange] long long timestamp;
+    required AllowSharedBufferSource data;
+    sequence<ArrayBuffer> transfer = [];
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-audiodatacopytooptions
+dictionary AudioDataCopyToOptions {
+    required [EnforceRange] unsigned long planeIndex;
+    [EnforceRange] unsigned long frameOffset = 0;
+    [EnforceRange] unsigned long frameCount;
+    AudioSampleFormat format;
+};
+
+// https://w3c.github.io/webcodecs/#enumdef-audiosampleformat
+enum AudioSampleFormat {
+    "u8",
+    "s16",
+    "s32",
+    "f32",
+    "u8-planar",
+    "s16-planar",
+    "s32-planar",
+    "f32-planar"
+};

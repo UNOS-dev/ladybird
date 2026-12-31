@@ -77,6 +77,14 @@ endpoint MediaServer
     // Encode the latest picture even if it has already been encoded.
     request_video_encoder_keyframe(u64 encoder_id) =|
 
+    // A decoder that a page feeds itself. The sample rate and the channel count are those of audio.
+    create_page_decoder(u64 decoder_id, String codecs_parameter, ByteBuffer codec_configuration, u32 sample_rate, u8 channel_count) =|
+    destroy_page_decoder(u64 decoder_id) =|
+    decode_in_page_decoder(u64 decoder_id, bool is_keyframe, AK::Duration timestamp, AK::Duration duration, ByteBuffer data) =|
+    // Everything given before is decoded and sent before the answer is.
+    flush_page_decoder(u64 decoder_id, u64 flush_id) =|
+    page_decoder_output_taken(u64 decoder_id) =|
+
     create_source_buffer(u64 session_id, u64 source_buffer_id) =|
     destroy_source_buffer(u64 session_id, u64 source_buffer_id) =|
     remove_source_buffer_media_source(u64 session_id, u64 seek_request_id, u64 source_buffer_id) =|

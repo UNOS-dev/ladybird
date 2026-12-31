@@ -16,14 +16,8 @@ use crate::bindings::realm_data::is_of_another_world;
 use crate::bindings::world::BrandedCallContext;
 use crate::bindings::world::StoredValue;
 use crate::bindings::{Exception, WebIdlResult};
+use crate::web_codecs::encoded_video_chunk::EncodedVideoChunkType;
 use crate::web_rtc::rtc_rtp_script_transformer::RTCRtpScriptTransformer;
-
-// https://w3c.github.io/webcodecs/#enumdef-encodedvideochunktype
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EncodedVideoChunkType {
-    Key,
-    Delta,
-}
 
 // https://w3c.github.io/webrtc-encoded-transform/#dictdef-rtcencodedframemetadata
 #[derive(Clone, Default)]

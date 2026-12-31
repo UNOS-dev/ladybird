@@ -1,0 +1,64 @@
+// https://w3c.github.io/webcodecs/#videodecoder
+[Exposed=(Window,DedicatedWorker), SecureContext, ImplementedIn=Rust]
+interface VideoDecoder : EventTarget {
+    constructor(VideoDecoderInit init);
+
+    readonly attribute CodecState state;
+    readonly attribute unsigned long decodeQueueSize;
+    attribute EventHandler ondequeue;
+
+    undefined configure(VideoDecoderConfig config);
+    undefined decode(EncodedVideoChunk chunk);
+    [CreatesPromise] Promise<undefined> flush();
+    undefined reset();
+    undefined close();
+
+    [CreatesPromise] static Promise<VideoDecoderSupport> isConfigSupported(VideoDecoderConfig config);
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-videodecoderinit
+dictionary VideoDecoderInit {
+    required VideoFrameOutputCallback output;
+    required WebCodecsErrorCallback error;
+};
+
+// https://w3c.github.io/webcodecs/#callbackdef-videoframeoutputcallback
+callback VideoFrameOutputCallback = undefined (VideoFrame output);
+
+// https://w3c.github.io/webcodecs/#dictdef-videodecodersupport
+dictionary VideoDecoderSupport {
+    boolean supported;
+    VideoDecoderConfig config;
+};
+
+// https://w3c.github.io/webcodecs/#dictdef-videodecoderconfig
+dictionary VideoDecoderConfig {
+    required DOMString codec;
+    AllowSharedBufferSource description;
+    [EnforceRange] unsigned long codedWidth;
+    [EnforceRange] unsigned long codedHeight;
+    [EnforceRange] unsigned long displayAspectWidth;
+    [EnforceRange] unsigned long displayAspectHeight;
+    VideoColorSpaceInit colorSpace;
+    HardwareAcceleration hardwareAcceleration = "no-preference";
+    boolean optimizeForLatency;
+    double rotation = 0;
+    boolean flip = false;
+};
+
+// https://w3c.github.io/webcodecs/#callbackdef-webcodecserrorcallback
+callback WebCodecsErrorCallback = undefined (DOMException error);
+
+// https://w3c.github.io/webcodecs/#enumdef-codecstate
+enum CodecState {
+    "unconfigured",
+    "configured",
+    "closed"
+};
+
+// https://w3c.github.io/webcodecs/#enumdef-hardwareacceleration
+enum HardwareAcceleration {
+    "no-preference",
+    "prefer-hardware",
+    "prefer-software"
+};

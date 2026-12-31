@@ -147,6 +147,7 @@ impl ImageBitmapSource {
             Self::HTMLCanvasElement(source) => CanvasImageSource::HTMLCanvasElement(*source),
             Self::ImageBitmap(source) => CanvasImageSource::ImageBitmap(*source),
             Self::OffscreenCanvas(source) => CanvasImageSource::OffscreenCanvas(*source),
+            Self::VideoFrame(source) => CanvasImageSource::VideoFrame(*source),
             Self::Blob(_) | Self::ImageData(_) => return None,
         })
     }
@@ -305,6 +306,19 @@ fn create_image_bitmap_steps(
             // 2. Set the origin-clean flag of imageBitmap's bitmap to the same value as the origin-clean flag of
             //    image's bitmap.
             (bitmap_data, source_image_bitmap.origin_clean())
+        }
+        // -> VideoFrame
+        ImageBitmapSource::VideoFrame(video_frame) => {
+            // 1. Set imageBitmap's bitmap data to a copy of image's visible pixel data, cropped to the source rectangle
+            //    with formatting.
+            let Some(frame) = video_frame.image() else {
+                reject(invalid_state_error("Video frame has no picture"));
+                return;
+            };
+            (
+                crop(PixelView::of_frame(&frame), source_rectangle, &options, false),
+                true,
+            )
         }
         // -> Blob
         ImageBitmapSource::Blob(blob) => {

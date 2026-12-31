@@ -2628,6 +2628,7 @@ dependencies = [
  "libweb_html_tokenizer",
  "libweb_rust",
  "libwebcommon_rust",
+ "libwebgpu_rust",
  "rustc-demangle",
  "serde_json",
  "smallvec",
@@ -2705,6 +2706,9 @@ dependencies = [
 name = "libwebgpu_rust"
 version = "0.1.0"
 dependencies = [
+ "ladybird_build_support",
+ "libcore_rust",
+ "libipc_rust",
  "serde",
  "wgpu-core",
  "wgpu-types",

@@ -101,12 +101,25 @@ struct Scope {
     caught: Option<(ErrorKind, String)>,
 }
 
+/// How much was asked of a device, and how much of that it has finished.
+#[derive(Clone, Copy, Default)]
+struct Progress {
+    asked: u64,
+    finished: u64,
+}
+
+impl Progress {
+    fn is_done(self) -> bool {
+        self.asked == self.finished
+    }
+}
+
 #[derive(Default)]
 struct Device {
     scopes: Vec<Scope>,
-    /// What waits for the device, and since when it has done nothing.
-    waiting: Arc<Mutex<u32>>,
-    quiet_since: Option<(u32, Instant)>,
+    progress: Arc<Mutex<Progress>>,
+    /// How much was finished, and since when it has not been more while something waits.
+    quiet_since: Option<(u64, Instant)>,
     lost: bool,
 }
 
@@ -176,7 +189,7 @@ impl Worker {
     fn is_waiting(&self) -> bool {
         self.devices
             .values()
-            .any(|device| !device.lost && *device.waiting.lock().expect("no holder panics") > 0)
+            .any(|device| !device.lost && !device.progress.lock().expect("no holder panics").is_done())
     }
 
     fn poll(&mut self) -> Result<(), String> {
@@ -189,16 +202,16 @@ impl Worker {
                 gone.push((id, whole(&error)));
                 continue;
             }
-            let waiting = *device.waiting.lock().expect("no holder panics");
+            let progress = *device.progress.lock().expect("no holder panics");
             match device.quiet_since {
-                _ if waiting == 0 => device.quiet_since = None,
-                Some((before, since)) if before == waiting => {
+                _ if progress.is_done() => device.quiet_since = None,
+                Some((before, since)) if before == progress.finished => {
                     if since.elapsed() > PATIENCE {
                         // What runs on it can't be stopped, other than with everything here.
                         return Err("The device took too long".to_string());
                     }
                 }
-                _ => device.quiet_since = Some((waiting, Instant::now())),
+                _ => device.quiet_since = Some((progress.finished, Instant::now())),
             }
         }
         for (id, message) in gone {
@@ -269,9 +282,14 @@ impl Worker {
     }
 
     fn wait(&self, device: DeviceId) -> Option<impl FnOnce() + Send + 'static> {
-        let waiting = self.devices.get(&device).filter(|device| !device.lost)?.waiting.clone();
-        *waiting.lock().expect("no holder panics") += 1;
-        Some(move || *waiting.lock().expect("no holder panics") -= 1)
+        let progress = self
+            .devices
+            .get(&device)
+            .filter(|device| !device.lost)?
+            .progress
+            .clone();
+        progress.lock().expect("no holder panics").asked += 1;
+        Some(move || progress.lock().expect("no holder panics").finished += 1)
     }
 
     #[allow(clippy::too_many_lines)]

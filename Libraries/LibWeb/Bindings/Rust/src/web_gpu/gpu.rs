@@ -90,32 +90,51 @@ impl GPU {
             promise.resolve(cx.vm(), None::<Ref<GPUAdapter>>);
             return Ok(());
         };
+        let power_preference = match options.power_preference {
+            None => wgt::PowerPreference::None,
+            Some(GPUPowerPreference::LowPower) => wgt::PowerPreference::LowPower,
+            Some(GPUPowerPreference::HighPerformance) => wgt::PowerPreference::HighPerformance,
+        };
+        Self::ask_for_adapter(&client, promise, power_preference, options.force_fallback_adapter, true);
+        Ok(())
+    }
+
+    fn ask_for_adapter(
+        client: &Rc<Client>,
+        promise: StoredPromise,
+        power_preference: wgt::PowerPreference,
+        force_fallback: bool,
+        may_ask_again: bool,
+    ) {
         let handle = client.name::<AdapterId>();
         let adapter = handle.id();
         request_for_promise(
-            &client,
+            client,
             promise,
             |request| Message::RequestAdapter {
                 request,
                 adapter,
-                power_preference: match options.power_preference {
-                    None => wgt::PowerPreference::None,
-                    Some(GPUPowerPreference::LowPower) => wgt::PowerPreference::LowPower,
-                    Some(GPUPowerPreference::HighPerformance) => wgt::PowerPreference::HighPerformance,
-                },
-                force_fallback: options.force_fallback_adapter,
+                power_preference,
+                force_fallback,
             },
-            move |vm, realm, promise, answer| match answer {
-                Some(Answer::Adapter(_, Some(found))) => {
+            move |vm, realm, promise, answer| {
+                if let Some(Answer::Adapter(_, Some(found))) = answer {
                     promise.resolve(vm, Some(GPUAdapter::create(vm, realm, handle, *found)));
+                    return;
                 }
-                _ => {
-                    handle.was_never_made();
-                    promise.resolve(vm, None::<Ref<GPUAdapter>>);
+                handle.was_never_made();
+                // NB: The process may have ended over what a page before this one asked of it, so another one gets to
+                //     answer.
+                if answer.is_none()
+                    && may_ask_again
+                    && let Some(client) = self::client()
+                {
+                    Self::ask_for_adapter(&client, promise, power_preference, force_fallback, false);
+                    return;
                 }
+                promise.resolve(vm, None::<Ref<GPUAdapter>>);
             },
         );
-        Ok(())
     }
 
     // https://gpuweb.github.io/gpuweb/#dom-gpu-getpreferredcanvasformat

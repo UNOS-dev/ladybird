@@ -1,0 +1,6 @@
+// https://gpuweb.github.io/gpuweb/#gpupipelineerror
+[Exposed=Window, SecureContext, ImplementedIn=Rust]
+interface GPUPipelineError : DOMException {
+    constructor(optional DOMString message = "", GPUPipelineErrorInit options);
+    readonly attribute GPUPipelineErrorReason reason;
+};

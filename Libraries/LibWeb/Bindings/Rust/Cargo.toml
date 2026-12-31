@@ -38,6 +38,7 @@ libmedia_rust = { path = "../../../LibMedia/Rust" }
 libmediaclient_rust = { path = "../../../LibMediaClient/Rust" }
 libtextcodec_rust = { path = "../../../LibTextCodec/Rust" }
 libunicode_rust = { path = "../../../LibUnicode/Rust", default-features = false }
+libwebgpu_rust = { path = "../../../LibWebGPU/Rust", features = ["client"] }
 liburl_rust = { path = "../../../LibURL/Rust", default-features = false }
 libwasm_engine = { path = "../../../LibWasm/Engine", features = ["libgc"] }
 libweb_html_tokenizer = { path = "../../HTML/Parser/Rust" }

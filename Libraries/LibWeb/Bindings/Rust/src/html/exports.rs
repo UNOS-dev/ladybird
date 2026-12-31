@@ -47,6 +47,7 @@ use crate::html::structured_serialize::transfer_record::TransferRecord;
 use crate::storage_api::storage_area_mirror::StorageEndpointType;
 use crate::storage_api::storage_bottle::{obtain_a_local_storage_bottle_map, obtain_a_session_storage_bottle_map};
 use crate::storage_api::storage_key::StorageKey;
+use crate::web_gpu::gpu_canvas_context::GPUCanvasContext;
 
 /// `frame` is a Gfx::DecodedImageFrame that the caller lends for the call, which the ImageBitmap keeps a copy of as its
 /// bitmap data, or null for none.
@@ -473,6 +474,26 @@ pub extern "C" fn web_image_bitmap_rendering_context_origin_clean(context: &Inte
 #[unsafe(no_mangle)]
 pub extern "C" fn web_image_bitmap_rendering_context_alpha(context: &InterfaceCell) -> bool {
     context.object::<ImageBitmapRenderingContext>().alpha()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn web_gpu_canvas_context_picture(context: &InterfaceCell) -> *const c_void {
+    context.object::<GPUCanvasContext>().raw_picture()
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn web_gpu_canvas_context_bring_up_to_date(context: &InterfaceCell) {
+    GPUCanvasContext::bring_up_to_date(context.object(), context.vm());
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn web_gpu_canvas_context_update_the_rendering(context: &InterfaceCell) {
+    GPUCanvasContext::update_the_rendering(context.object(), context.vm());
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn web_gpu_canvas_context_canvas_size_changed(context: &InterfaceCell) {
+    context.object::<GPUCanvasContext>().canvas_size_changed();
 }
 
 /// https://html.spec.whatwg.org/multipage/server-sent-events.html#dom-eventsource

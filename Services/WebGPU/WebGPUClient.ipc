@@ -1,0 +1,5 @@
+endpoint WebGPUClient
+{
+    answers(ByteBuffer answers) =|
+    presented(u64 request, bool success) =|
+}

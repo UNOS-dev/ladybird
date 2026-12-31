@@ -266,6 +266,12 @@ def rust_to_idl_value(
                 "cells, which the Rust bindings only convert to as a parameter yet"
             )
         return f"<{rust_dictionary_path(dictionary, context)}>::from_js(vm, {value})"
+    # https://webidl.spec.whatwg.org/#js-union
+    optional_member = member_other_than_undefined(idl_type)
+    if optional_member is not None:
+        # 1. If the union type includes undefined and V is undefined, then return the unique undefined value.
+        inner = rust_to_idl_value(optional_member, {}, value, identifier, context, what)
+        return f"if {value}.is_undefined() {{ Ok(None) }} else {{ {inner}.map(Some) }}"
     if isinstance(idl_type, IDLUnionType) and is_named_union(idl_type, context):
         members = union_members_by_kind(idl_type, context, what)
         # NB: The conversion of a named union is written once, for every parameter of its type.
@@ -457,6 +463,10 @@ def rust_default_value(
         return f"Value::{constant}"
     if isinstance(member.type, IDLParameterizedType) and name == "sequence" and default_value == "[]":
         if is_sequence_of_cells(member.type, context):
+            return "MarkedVec::new(vm)"
+        return "Vec::new()"
+    if isinstance(member.type, IDLParameterizedType) and name == "record" and default_value == "{}":
+        if is_record_of_cells(member.type, context):
             return "MarkedVec::new(vm)"
         return "Vec::new()"
     dictionary = resolved_dictionary(member.type, context)

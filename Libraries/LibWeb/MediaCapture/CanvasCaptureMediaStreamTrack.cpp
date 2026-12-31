@@ -114,7 +114,7 @@ bool CanvasCaptureSource::capture_bitmap_in_compositor(HTML::HTMLCanvasElement& 
 
 bool CanvasCaptureSource::capture_in_compositor(HTML::HTMLCanvasElement& canvas, MonotonicTime captured_at)
 {
-    if (canvas.canvas_bitmap_renderer_context())
+    if (canvas.canvas_bitmap_renderer_context() || canvas.canvas_webgpu_context())
         return capture_bitmap_in_compositor(canvas, captured_at);
     if (!canvas.is_placeholder()) {
         auto size = canvas.bitmap_size_for_canvas();

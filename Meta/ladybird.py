@@ -474,6 +474,7 @@ HELPER_EXECUTABLE_NAMES = {
     "VideoDecoderServer": "ladybird-video",
     "WebContent": "ladybird-render",
     "WebDriver": "ladybird-driver",
+    "WebGPU": "ladybird-webgpu",
     "WebRTCClient": "ladybird-webrtc",
 }
 

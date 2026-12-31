@@ -24,7 +24,7 @@ class HTMLCanvasElement final
     WEB_WRAPPABLE(HTMLCanvasElement, HTMLElement);
 
 public:
-    using RenderingContext = Variant<GC::Ref<CanvasRenderingContext2D>, GC::Ref<WebGL::WebGLRenderingContext>, GC::Ref<WebGL::WebGL2RenderingContext>, GC::Ref<ImageBitmapRenderingContext>, Empty>;
+    using RenderingContext = Variant<GC::Ref<CanvasRenderingContext2D>, GC::Ref<WebGL::WebGLRenderingContext>, GC::Ref<WebGL::WebGL2RenderingContext>, GC::Ref<ImageBitmapRenderingContext>, GC::Ref<WebGPU::GPUCanvasContext>, Empty>;
 
     virtual ~HTMLCanvasElement() override;
 
@@ -33,6 +33,7 @@ public:
     virtual Canvas2DContextBase* canvas_2d_context() const override;
     virtual WebGL::WebGLRenderingContextBase* canvas_webgl_context() const override;
     virtual ImageBitmapRenderingContext* canvas_bitmap_renderer_context() const override;
+    virtual WebGPU::GPUCanvasContext* canvas_webgpu_context() const override;
     virtual Page& canvas_page() override;
     virtual DOM::EventTarget& canvas_event_target() override { return *this; }
     virtual EnvironmentSettingsObject& canvas_relevant_settings_object() const override;
@@ -77,6 +78,10 @@ public:
     GC::Ref<MediaCapture::MediaStream> capture_stream(Optional<double> frame_request_rate);
 
     void prepare_for_compositing();
+
+    // Shows what a page drew with WebGPU, which ends the texture that it drew on.
+    void update_the_rendering_of_webgpu();
+    void did_change_canvas_picture();
     bool has_unpresented_content() const { return m_canvas_content_dirty; }
     void notify_compositor_backing_storage_lost();
     void set_canvas_content_dirty();

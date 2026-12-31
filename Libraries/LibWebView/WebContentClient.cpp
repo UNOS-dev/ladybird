@@ -2175,22 +2175,44 @@ Messages::WebContentClient::RequestCameraServerConnectionResponse WebContentClie
     return handle.release_value();
 }
 
+// A renderer asks again whenever its helper dies, so a helper that keeps crashing, or a renderer that keeps asking, would
+// otherwise have us spawn processes in a loop.
+static bool may_launch_another_helper(Vector<MonotonicTime>& launch_times)
+{
+    static constexpr size_t MAX_LAUNCHES_PER_MINUTE = 5;
+    auto now = MonotonicTime::now_coarse();
+    launch_times.remove_all_matching([&](auto launch_time) { return now - launch_time >= AK::Duration::from_seconds(60); });
+    if (launch_times.size() >= MAX_LAUNCHES_PER_MINUTE)
+        return false;
+    launch_times.append(now);
+    return true;
+}
+
 Messages::WebContentClient::RequestWebrtcClientConnectionResponse WebContentClient::request_webrtc_client_connection()
 {
-    // A renderer asks again whenever its helper dies, so a helper that keeps crashing, or a renderer that keeps asking,
-    // would otherwise have us spawn processes in a loop.
-    static constexpr size_t MAX_WEBRTC_CLIENT_LAUNCHES_PER_MINUTE = 5;
-    auto now = MonotonicTime::now_coarse();
-    m_webrtc_client_launch_times.remove_all_matching([&](auto launch_time) { return now - launch_time >= AK::Duration::from_seconds(60); });
-    if (m_webrtc_client_launch_times.size() >= MAX_WEBRTC_CLIENT_LAUNCHES_PER_MINUTE) {
-        warnln("Not launching another WebRTCClient for WebContent {}: it had {} in the last minute", child_id(), m_webrtc_client_launch_times.size());
+    if (!may_launch_another_helper(m_webrtc_client_launch_times)) {
+        warnln("Not launching another WebRTCClient for WebContent {}", child_id());
         return OptionalNone {};
     }
-    m_webrtc_client_launch_times.append(now);
 
     auto handle = launch_webrtc_client_process(*this);
     if (handle.is_error()) {
         warnln("Unable to launch a WebRTCClient: {}", handle.error());
+        return OptionalNone {};
+    }
+    return handle.release_value();
+}
+
+Messages::WebContentClient::RequestWebGpuConnectionResponse WebContentClient::request_web_gpu_connection()
+{
+    if (!may_launch_another_helper(m_web_gpu_launch_times)) {
+        warnln("Not launching another WebGPU process for WebContent {}", child_id());
+        return OptionalNone {};
+    }
+
+    auto handle = launch_web_gpu_process(*this);
+    if (handle.is_error()) {
+        warnln("Unable to launch a WebGPU process: {}", handle.error());
         return OptionalNone {};
     }
     return handle.release_value();

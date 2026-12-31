@@ -1,0 +1,24 @@
+[package]
+name = "libwebgpu_rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# The side that owns the graphics device. A page's process only needs the messages.
+server = ["wgpu-core/vulkan", "wgpu-core/gles", "wgpu-core/wgsl"]
+# The side of a page's process, with its connection to a server.
+client = ["dep:libcore_rust", "dep:libipc_rust"]
+
+[dependencies]
+libcore_rust = { path = "../../LibCore/Rust", optional = true }
+libipc_rust = { path = "../../LibIPC/Rust", optional = true }
+serde = { version = "1", features = ["derive"] }
+wgpu-core = { version = "30", default-features = false, features = ["std", "serde"] }
+wgpu-types = { version = "30", default-features = false, features = ["std", "serde"] }
+
+[build-dependencies]
+ladybird_build_support = { path = "../../../Meta/RustBuildSupport" }
+
+[lints]
+workspace = true

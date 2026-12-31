@@ -1,0 +1,4 @@
+// https://gpuweb.github.io/gpuweb/#gpuobjectbase
+interface mixin GPUObjectBase {
+    attribute USVString label;
+};

@@ -59,6 +59,7 @@ use crate::permissions_api::permissions::Permissions;
 use crate::permissions_policy::permissions_policy::PolicyControlledFeature;
 use crate::service_worker::service_worker_container::ServiceWorkerContainer;
 use crate::storage_api::storage_manager::StorageManager;
+use crate::web_gpu::gpu::GPU;
 use crate::web_locks::lock_manager::LockManager;
 use crate::webidl::promise::react_to_promise_with_callbacks;
 
@@ -75,6 +76,9 @@ pub(crate) struct Navigator {
 
     // https://w3c.github.io/clipboard-apis/#dom-navigator-clipboard
     clipboard: OnceCell<Ref<Clipboard>>,
+
+    // https://gpuweb.github.io/gpuweb/#navigator-gpu
+    gpu: OnceCell<Ref<GPU>>,
 
     // https://w3c.github.io/geolocation/#navigator_interface
     geolocation: OnceCell<Ref<Geolocation>>,
@@ -135,6 +139,7 @@ impl Navigator {
         let navigator = allocate(vm, |_| Self {
             window: window.clone(),
             clipboard: OnceCell::new(),
+            gpu: OnceCell::new(),
             geolocation: OnceCell::new(),
             user_activation: OnceCell::new(),
             user_agent_data: OnceCell::new(),
@@ -364,6 +369,11 @@ impl Navigator {
         Ok(*self
             .clipboard
             .get_or_init(|| Clipboard::create(cx.vm(), self.window.realm())))
+    }
+
+    // https://gpuweb.github.io/gpuweb/#dom-navigatorgpu-gpu
+    pub(crate) fn gpu(&self, cx: &BrandedCallContext<'_>) -> WebIdlResult<Ref<GPU>> {
+        Ok(*self.gpu.get_or_init(|| GPU::create(cx.vm(), self.window.realm())))
     }
 
     /// https://w3c.github.io/geolocation/#navigator_interface

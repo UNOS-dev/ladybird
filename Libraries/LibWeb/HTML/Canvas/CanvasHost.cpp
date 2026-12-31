@@ -12,6 +12,7 @@
 #include <LibWeb/HTML/Canvas/CanvasHost.h>
 #include <LibWeb/HTML/Canvas/SerializeBitmap.h>
 #include <LibWeb/HTML/ImageBitmapRenderingContext.h>
+#include <LibWeb/WebGPU/GPUCanvasContext.h>
 #include <LibWeb/WebGL/WebGLRenderingContextBase.h>
 
 namespace Web::HTML {
@@ -60,6 +61,14 @@ Optional<Gfx::DecodedImageFrame> CanvasHost::get_srgb_frame_from_surface()
         if (auto const* frame = context->frame(); frame)
             return frame->with_pixels_reinterpreted_in({});
         return {};
+    }
+
+    if (auto* context = canvas_webgpu_context()) {
+        context->bring_up_to_date();
+        // FIXME: Convert a picture that isn't in the sRGB color space.
+        if (auto const* picture = context->picture(); picture && picture->size() == size)
+            return picture->with_pixels_reinterpreted_in({});
+        return transparent_canvas_frame(size);
     }
 
     if (auto* webgl_context = canvas_webgl_context())

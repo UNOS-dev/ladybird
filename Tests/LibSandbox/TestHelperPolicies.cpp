@@ -14,6 +14,7 @@
 #include <Services/RendererSandboxPolicy.h>
 #include <VideoDecoderServer/SandboxPolicy.h>
 #include <WebRTCClient/SandboxPolicy.h>
+#include <WebGPU/SandboxPolicy.h>
 
 // Each helper says what it may reach in one policy, which its launcher and the helper itself both read, on every
 // platform. These tests hold each policy to what its helper needs, so that widening one is a change somebody makes on
@@ -49,6 +50,16 @@ TEST_CASE(camera_server_reaches_only_the_cameras_of_the_system)
     EXPECT(policy.paths.is_empty());
     EXPECT(policy.network_access == NetworkAccess::Denied);
     EXPECT(policy.system_services == SystemService::Camera);
+    EXPECT(policy.child_executables.is_empty());
+}
+
+TEST_CASE(webgpu_only_draws)
+{
+    auto policy = WebGPU::sandbox_policy();
+    EXPECT_EQ(policy.name, "webgpu"sv);
+    EXPECT(policy.paths.is_empty());
+    EXPECT(policy.network_access == NetworkAccess::Denied);
+    EXPECT(policy.system_services == SystemService::GPU);
     EXPECT(policy.child_executables.is_empty());
 }
 

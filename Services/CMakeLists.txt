@@ -15,6 +15,7 @@ add_subdirectory(SystemProbe)
 add_subdirectory(VideoDecoderServer)
 add_subdirectory(WebContent)
 add_subdirectory(WebDriver)
+add_subdirectory(WebGPU)
 add_subdirectory(WebRTCClient)
 
 if (LINUX)

@@ -702,6 +702,14 @@ ErrorOr<NonnullOwnPtr<IPC::Transport>> ConnectionFromClient::request_camera_serv
     return response->take_handle()->create_transport();
 }
 
+ErrorOr<IPC::TransportHandle> ConnectionFromClient::request_web_gpu_transport_handle()
+{
+    auto response = send_sync_but_allow_failure<Messages::WebContentClient::RequestWebGpuConnection>();
+    if (!response || !response->handle().has_value())
+        return Error::from_string_literal("The Browser did not launch a WebGPU process");
+    return response->take_handle().release_value();
+}
+
 ErrorOr<NonnullOwnPtr<IPC::Transport>> ConnectionFromClient::request_webrtc_client_transport()
 {
     auto response = send_sync_but_allow_failure<Messages::WebContentClient::RequestWebrtcClientConnection>();

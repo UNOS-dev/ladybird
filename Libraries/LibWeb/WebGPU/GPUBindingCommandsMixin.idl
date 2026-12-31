@@ -1,0 +1,11 @@
+// https://gpuweb.github.io/gpuweb/#gpubindingcommandsmixin
+interface mixin GPUBindingCommandsMixin {
+    [ImplementedAs=set_bind_group] undefined setBindGroup(GPUIndex32 index, GPUBindGroup? bindGroup,
+        optional sequence<GPUBufferDynamicOffset> dynamicOffsets = []);
+    [ImplementedAs=set_bind_group_with_offsets_of_array] undefined setBindGroup(GPUIndex32 index, GPUBindGroup? bindGroup,
+        [AllowShared] Uint32Array dynamicOffsetsData,
+        GPUSize64 dynamicOffsetsDataStart,
+        GPUSize32 dynamicOffsetsDataLength);
+    // FIXME: undefined setImmediates(GPUSize32 rangeOffset, AllowSharedBufferSource data,
+    //     optional GPUSize64 dataOffset = 0, optional GPUSize64 dataSize);
+};

@@ -83,6 +83,7 @@ public:
     ErrorOr<NonnullOwnPtr<IPC::Transport>> request_audio_server_transport();
     ErrorOr<IPC::TransportHandle> request_audio_server_transport_handle();
     ErrorOr<NonnullOwnPtr<IPC::Transport>> request_camera_server_transport();
+    ErrorOr<IPC::TransportHandle> request_web_gpu_transport_handle();
     ErrorOr<NonnullOwnPtr<IPC::Transport>> request_webrtc_client_transport();
     ErrorOr<NonnullOwnPtr<IPC::Transport>> request_image_decoder_transport();
 

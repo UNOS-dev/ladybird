@@ -15,6 +15,7 @@
 #include <LibWeb/HTML/HTMLCanvasElement.h>
 #include <LibWeb/HTML/HTMLImageElement.h>
 #include <LibWeb/HTML/ImageBitmapRenderingContext.h>
+#include <LibWeb/WebGPU/GPUCanvasContext.h>
 #include <LibWeb/HTML/LocalNavigable.h>
 #include <LibWeb/Page/Page.h>
 #include <LibWeb/Painting/PaintingRustBridge.h>
@@ -170,8 +171,11 @@ bool web_drag_data_store_generate_drag_image(DOM::Element& element, NativeDragIm
             return false;
         // NB: The output bitmap of an ImageBitmapRenderingContext is drawn as the image of the canvas.
         auto* context = canvas->canvas_bitmap_renderer_context();
+        auto* webgpu_context = canvas->canvas_webgpu_context();
         auto snapshot = context && !context->is_blank()
             ? Painting::snapshot_image_frame(compositor_host, *context->frame(), size)
+            : webgpu_context && webgpu_context->picture()
+            ? Painting::snapshot_image_frame(compositor_host, *webgpu_context->picture(), size)
             : Painting::snapshot_canvas(compositor_host, canvas->canvas_id(), size);
         *image = hand_over(snapshot, size.to_type<CSSPixels>());
         return true;

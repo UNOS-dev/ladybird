@@ -1,0 +1,4 @@
+// https://gpuweb.github.io/gpuweb/#gpupipelinebase
+interface mixin GPUPipelineBase {
+    [NewObject] GPUBindGroupLayout getBindGroupLayout(unsigned long index);
+};

@@ -1,0 +1,12 @@
+#include <LibCore/AnonymousBuffer.h>
+
+// What a page asks of its graphics device. The messages are those of LibWebGPU, one after another.
+endpoint WebGPUServer
+{
+    messages(ByteBuffer messages) =|
+
+    // Copies the picture that a page drew into the buffer, as 4 bytes for each pixel and without gaps between the rows,
+    // which is answered with presented(). The device and the texture are ids, as the messages have them. The bytes are
+    // blue, green, red and alpha, whatever the format of the texture is, which is a CanvasFormat of LibWebGPU.
+    present(u64 request, u64 device, u64 queue, u64 texture, u32 width, u32 height, u8 format, bool opaque, Core::AnonymousBuffer pixels) =|
+}

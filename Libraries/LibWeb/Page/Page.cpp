@@ -2484,6 +2484,7 @@ void Page::enqueue_offscreen_canvas_placeholder_commit(HTML::OffscreenCanvas& of
 void Page::prepare_canvas_contexts_for_compositing()
 {
     for_each_canvas_element([](auto& canvas_element) {
+        canvas_element.update_the_rendering_of_webgpu();
         canvas_element.prepare_for_compositing();
     });
 

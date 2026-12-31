@@ -10,6 +10,7 @@
 #include <LibWeb/HTML/HTMLInputElement.h>
 #include <LibWeb/HTML/HTMLVideoElement.h>
 #include <LibWeb/HTML/ImageBitmapRenderingContext.h>
+#include <LibWeb/WebGPU/GPUCanvasContext.h>
 #include <LibWeb/HTML/LocalNavigable.h>
 #include <LibWeb/HTML/NavigableContainer.h>
 #include <LibWeb/HTML/RemoteNavigable.h>
@@ -71,6 +72,21 @@ static void queue_canvas_paint_facts(HTML::HTMLCanvasElement const& canvas)
         if (auto const* frame = bitmap_renderer->frame()) {
             image_facts.content.kind = Layout::RustFFI::FfiImageContentKind::Raster;
             image_facts.content.frame = frame;
+        }
+        queue_element_paint_facts(canvas, [&](auto* host, u32 element) {
+            Layout::RustFFI::render_state_set_element_image_paint_facts(host, element, image_facts);
+        });
+        return;
+    }
+
+    // NB: So is the picture of a GPUCanvasContext, which comes from another process.
+    if (auto const* webgpu_context = canvas.canvas_webgpu_context()) {
+        Layout::RustFFI::FfiReplacedImagePaintFacts image_facts {};
+        image_facts.natural.width = CSSPixels(canvas.width());
+        image_facts.natural.height = CSSPixels(canvas.height());
+        if (auto const* picture = webgpu_context->picture()) {
+            image_facts.content.kind = Layout::RustFFI::FfiImageContentKind::Raster;
+            image_facts.content.frame = picture;
         }
         queue_element_paint_facts(canvas, [&](auto* host, u32 element) {
             Layout::RustFFI::render_state_set_element_image_paint_facts(host, element, image_facts);

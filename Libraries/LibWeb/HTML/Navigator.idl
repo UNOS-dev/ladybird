@@ -24,6 +24,9 @@ interface Navigator {
     // https://w3c.github.io/media-capabilities/#dom-navigator-mediacapabilities
     [SameObject] readonly attribute MediaCapabilities mediaCapabilities;
 
+    // https://gpuweb.github.io/gpuweb/#navigator-gpu
+    [SecureContext, SameObject] readonly attribute GPU gpu;
+
     // https://w3c.github.io/mediasession/#dom-navigator-mediasession
     [SameObject] readonly attribute MediaSession mediaSession;
 

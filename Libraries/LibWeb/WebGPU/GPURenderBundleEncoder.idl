@@ -1,0 +1,10 @@
+// https://gpuweb.github.io/gpuweb/#gpurenderbundleencoder
+[Exposed=Window, SecureContext, ImplementedIn=Rust]
+interface GPURenderBundleEncoder {
+    GPURenderBundle finish(optional GPURenderBundleDescriptor descriptor = {});
+};
+
+GPURenderBundleEncoder includes GPUObjectBase;
+GPURenderBundleEncoder includes GPUDebugCommandsMixin;
+GPURenderBundleEncoder includes GPUBindingCommandsMixin;
+GPURenderBundleEncoder includes GPURenderCommandsMixin;

@@ -291,6 +291,7 @@ Application::Application(Optional<ByteString> ladybird_binary_path)
         ProcessType::AudioServer,
         ProcessType::CameraServer,
         ProcessType::VideoDecoderServer,
+        ProcessType::WebGPU,
         ProcessType::WebRTCClient,
     };
     for (auto type : helper_types)
@@ -4035,6 +4036,7 @@ void Application::process_did_exit(Process&& process, Optional<int> exit_status)
         // The MediaServer it served asks for a new one once its decoders notice the loss.
         video_decoder_server_exited(process.child_id(), exit_status.has_value() && !exited_on_its_own_without_error(*exit_status));
         break;
+    case ProcessType::WebGPU:
     case ProcessType::WebRTCClient:
         // The WebContent process it served asks for a new one the next time it needs one.
         break;

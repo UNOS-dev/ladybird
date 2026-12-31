@@ -51,6 +51,7 @@
 #include <LibWeb/Platform/EventLoopPlugin.h>
 #include <LibWeb/Platform/RemoteImageCodecPlugin.h>
 #include <LibWeb/WebAudio/AudioServerConnection.h>
+#include <LibWeb/WebGPU/TransportFactory.h>
 #include <LibWeb/WebRTC/WebRTCAgent.h>
 #include <LibWebCommon/WebView/Utilities.h>
 #include <Services/RendererSandbox.h>
@@ -387,6 +388,10 @@ NEVER_INLINE NO_STACK_PROTECTOR static ErrorOr<ProcessState> initialize_process(
     // Likewise for cameras, which the CameraServer opens.
     Camera::ClientConnection::set_transport_factory([webcontent_client] {
         return webcontent_client->request_camera_server_transport();
+    });
+    // Likewise for the process that owns the graphics devices of its pages.
+    Web::WebGPU::set_transport_factory([webcontent_client] {
+        return webcontent_client->request_web_gpu_transport_handle();
     });
     // The sandbox keeps this process from spawning the WebRTC helper, so the Browser launches one for it.
     Web::WebRTC::WebRTCAgent::set_transport_factory([webcontent_client] {

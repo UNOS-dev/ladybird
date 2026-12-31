@@ -1,0 +1,42 @@
+// https://gpuweb.github.io/gpuweb/#gpucommandencoder
+[Exposed=Window, SecureContext, ImplementedIn=Rust]
+interface GPUCommandEncoder {
+    GPURenderPassEncoder beginRenderPass(GPURenderPassDescriptor descriptor);
+    GPUComputePassEncoder beginComputePass(optional GPUComputePassDescriptor descriptor = {});
+    [ImplementedAs=copy_whole_buffer_to_buffer] undefined copyBufferToBuffer(
+        GPUBuffer source,
+        GPUBuffer destination,
+        optional GPUSize64 size);
+    [ImplementedAs=copy_buffer_to_buffer] undefined copyBufferToBuffer(
+        GPUBuffer source,
+        GPUSize64 sourceOffset,
+        GPUBuffer destination,
+        GPUSize64 destinationOffset,
+        optional GPUSize64 size);
+    undefined copyBufferToTexture(
+        GPUTexelCopyBufferInfo source,
+        GPUTexelCopyTextureInfo destination,
+        GPUExtent3D copySize);
+    undefined copyTextureToBuffer(
+        GPUTexelCopyTextureInfo source,
+        GPUTexelCopyBufferInfo destination,
+        GPUExtent3D copySize);
+    undefined copyTextureToTexture(
+        GPUTexelCopyTextureInfo source,
+        GPUTexelCopyTextureInfo destination,
+        GPUExtent3D copySize);
+    undefined clearBuffer(
+        GPUBuffer buffer,
+        optional GPUSize64 offset = 0,
+        optional GPUSize64 size);
+    undefined resolveQuerySet(
+        GPUQuerySet querySet,
+        GPUSize32 firstQuery,
+        GPUSize32 queryCount,
+        GPUBuffer destination,
+        GPUSize64 destinationOffset);
+    GPUCommandBuffer finish(optional GPUCommandBufferDescriptor descriptor = {});
+};
+
+GPUCommandEncoder includes GPUObjectBase;
+GPUCommandEncoder includes GPUDebugCommandsMixin;

@@ -933,7 +933,7 @@ impl ContextState {
 // containing Document, or with an HTMLCanvasElement, ImageBitmap or OffscreenCanvas whose bitmap's origin-clean flag is
 // set to false, a SECURITY_ERR exception must be thrown. See Origin Restrictions.
 // https://registry.khronos.org/webgl/specs/latest/1.0/#ORIGIN_RESTRICTIONS
-fn reject_texture_image_source_that_is_not_origin_clean(source: &TexImageSource) -> WebIdlResult<()> {
+pub(crate) fn reject_texture_image_source_that_is_not_origin_clean(source: &TexImageSource) -> WebIdlResult<()> {
     if tex_image_source_is_not_origin_clean(source) {
         return Err(Exception::Dom(
             "SecurityError",

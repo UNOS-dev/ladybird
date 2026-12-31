@@ -571,11 +571,12 @@ static {constant}: NamespaceDefinition = NamespaceDefinition {{
         for interface in exposed_interfaces:
             id = self.value(interface.name)
             if interface.is_namespace:
+                secure_context = "true" if "SecureContext" in interface.extended_attributes else "false"
                 entries.append(
                     f"""    ExposedInterface {{
         name: "{interface.name}",
         accessor: namespace_object_accessor::<{id}>,
-        conditions: ExposureConditions {{ secure_context: false, experimental_name: None, navigator_compatibility_mode: None }},
+        conditions: ExposureConditions {{ secure_context: {secure_context}, experimental_name: None, navigator_compatibility_mode: None }},
     }},
 """
                 )

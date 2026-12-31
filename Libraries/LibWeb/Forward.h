@@ -892,6 +892,12 @@ class WebGLRenderingContextBase;
 
 }
 
+namespace Web::WebGPU {
+
+class GPUCanvasContext;
+
+}
+
 namespace Web::WebIDL {
 
 class CallbackType;

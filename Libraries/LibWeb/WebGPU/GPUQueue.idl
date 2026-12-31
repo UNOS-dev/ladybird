@@ -1,0 +1,23 @@
+// https://gpuweb.github.io/gpuweb/#gpuqueue
+[Exposed=Window, SecureContext, ImplementedIn=Rust]
+interface GPUQueue {
+    undefined submit(sequence<GPUCommandBuffer> commandBuffers);
+    [CreatesPromise] Promise<undefined> onSubmittedWorkDone();
+    undefined writeBuffer(
+        GPUBuffer buffer,
+        GPUSize64 bufferOffset,
+        AllowSharedBufferSource data,
+        optional GPUSize64 dataOffset = 0,
+        optional GPUSize64 size);
+    undefined writeTexture(
+        GPUTexelCopyTextureInfo destination,
+        AllowSharedBufferSource data,
+        GPUTexelCopyBufferLayout dataLayout,
+        GPUExtent3D size);
+    undefined copyExternalImageToTexture(
+        GPUCopyExternalImageSourceInfo source,
+        GPUCopyExternalImageDestInfo destination,
+        GPUExtent3D copySize);
+};
+
+GPUQueue includes GPUObjectBase;

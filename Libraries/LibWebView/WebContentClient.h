@@ -317,6 +317,7 @@ private:
     virtual void request_media_server_connection() override;
     virtual Messages::WebContentClient::RequestAudioServerConnectionResponse request_audio_server_connection() override;
     virtual Messages::WebContentClient::RequestCameraServerConnectionResponse request_camera_server_connection() override;
+    virtual Messages::WebContentClient::RequestWebGpuConnectionResponse request_web_gpu_connection() override;
     virtual Messages::WebContentClient::RequestWebrtcClientConnectionResponse request_webrtc_client_connection() override;
     virtual Messages::WebContentClient::RequestImageDecoderConnectionResponse request_image_decoder_connection() override;
     virtual void did_release_image_decoder() override;
@@ -451,8 +452,9 @@ private:
     void release_memory_of_hidden_tabs();
     RefPtr<Core::Timer> m_release_memory_of_hidden_tabs_timer;
 
-    // When this process last got a WebRTCClient, so that it can't make us spawn them in a loop.
+    // When this process last got a WebRTCClient, and a WebGPU process, so that it can't make us spawn them in a loop.
     Vector<MonotonicTime> m_webrtc_client_launch_times;
+    Vector<MonotonicTime> m_web_gpu_launch_times;
 
     static HashTable<WebContentClient*>& clients();
 };

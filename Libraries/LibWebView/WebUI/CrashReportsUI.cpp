@@ -35,6 +35,8 @@ static StringView plain_process_name(StringView process)
         return "Camera process"sv;
     if (process == "ladybird-video"sv || process == "VideoDecoderServer"sv)
         return "Video decoder"sv;
+    if (process == "ladybird-webgpu"sv)
+        return "WebGPU process"sv;
     if (process == "ladybird-webrtc"sv || process == "WebRTCClient"sv)
         return "WebRTC process"sv;
     return "Ladybird"sv;

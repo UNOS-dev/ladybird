@@ -478,6 +478,8 @@ set(SOURCES
     WebExtensions/ContentScripts.cpp
     WebExtensions/ExtensionAPI.cpp
     WebGL/WebGLRenderingContextBase.cpp
+    WebGPU/GPUCanvasContext.cpp
+    WebGPU/TransportFactory.cpp
     WebIDL/AbstractOperations.cpp
     WebIDL/CallbackType.cpp
     WebIDL/DOMException.cpp

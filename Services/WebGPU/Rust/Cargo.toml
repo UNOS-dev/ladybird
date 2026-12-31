@@ -1,0 +1,26 @@
+[package]
+name = "webgpu_service"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+ak = { path = "../../../AK/Rust" }
+ladybird_allocator = { path = "../../../Libraries/RustAllocator", optional = true }
+libcore_rust = { path = "../../../Libraries/LibCore/Rust" }
+libipc_rust = { path = "../../../Libraries/LibIPC/Rust" }
+libwebgpu_rust = { path = "../../../Libraries/LibWebGPU/Rust", features = ["server"] }
+rustc-demangle = "0.1"
+
+[build-dependencies]
+ladybird_build_support = { path = "../../../Meta/RustBuildSupport" }
+
+[features]
+default = []
+allocator = ["dep:ladybird_allocator"]
+
+[lints]
+workspace = true

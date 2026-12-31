@@ -1,0 +1,7 @@
+// https://gpuweb.github.io/gpuweb/#gpucomputepipeline
+[Exposed=Window, SecureContext, ImplementedIn=Rust]
+interface GPUComputePipeline {
+};
+
+GPUComputePipeline includes GPUObjectBase;
+GPUComputePipeline includes GPUPipelineBase;

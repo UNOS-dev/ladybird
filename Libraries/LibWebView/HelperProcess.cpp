@@ -41,6 +41,7 @@
 #include <RequestServer/SandboxPolicy.h>
 #include <Services/RendererSandboxPolicy.h>
 #include <VideoDecoderServer/SandboxPolicy.h>
+#include <WebGPU/SandboxPolicy.h>
 #include <WebRTCClient/SandboxPolicy.h>
 
 #if defined(AK_OS_MACOS)
@@ -469,18 +470,36 @@ ErrorOr<NonnullRefPtr<ImageDecoderControlClient>> launch_image_decoder_process(u
     return launch_server_process_for<ImageDecoderControlClient>(owner_child_id, is_private, "ladybird-image"sv, {}, ImageDecoder::sandbox_policy(), site);
 }
 
-ErrorOr<IPC::TransportHandle> launch_webrtc_client_process(WebContentClient& client)
+// Launches a helper that serves the given renderer alone, and returns the renderer's end of the transport to it.
+static ErrorOr<IPC::TransportHandle> launch_process_for_one_renderer(WebContentClient& client, StringView name, Vector<ByteString> arguments, Sandbox::Policy const& policy)
 {
+    auto type = process_type_from_name(name).value();
+
     // A renderer only asks again once it has lost its helper, so one that is still around is on its way out. Never let
     // a renderer hold more than one.
     Vector<u64> previous_helpers;
     Application::process_manager().for_each_process([&](Process& process) {
-        if (process.type() == ProcessType::WebRTCClient && process.owner_child_id() == client.child_id())
+        if (process.type() == type && process.owner_child_id() == client.child_id())
             previous_helpers.append(process.child_id());
     });
     for (auto child_id : previous_helpers)
         (void)Application::process_manager().terminate_child(child_id, Core::Process::TerminationMode::Forceful);
 
+    // NB: The renderer's sandbox does not let it spawn processes, so the Browser launches the helper and hands its end
+    //     of the transport over.
+    OwnPtr<IPC::Transport> transport;
+    TRY(launch_helper_process(name, move(arguments), policy, client.is_private(), [&](Core::ProcessSpawnOptions const& options, bool capture_output) -> ErrorOr<WebView::Process> {
+        auto [process, new_transport] = TRY(WebView::Process::spawn_with_transport(type, options, capture_output));
+        process.set_owner_child_id(client.child_id());
+        transport = move(new_transport);
+        return move(process);
+    }));
+
+    return transport->release_for_transfer();
+}
+
+ErrorOr<IPC::TransportHandle> launch_webrtc_client_process(WebContentClient& client)
+{
     Vector<ByteString> arguments;
     // None of WebRTC's traffic could go through a proxy, so with one configured the helper gets no network access at
     // all rather than reveal the user's address.
@@ -490,17 +509,12 @@ ErrorOr<IPC::TransportHandle> launch_webrtc_client_process(WebContentClient& cli
         network_access = WebRTCClient::NetworkAccess::Denied;
     }
 
-    // NB: The renderer's sandbox does not let it spawn processes, so the Browser launches the helper and hands its end
-    //     of the transport over.
-    OwnPtr<IPC::Transport> transport;
-    TRY(launch_helper_process("ladybird-webrtc"sv, move(arguments), WebRTCClient::sandbox_policy(network_access), client.is_private(), [&](Core::ProcessSpawnOptions const& options, bool capture_output) -> ErrorOr<WebView::Process> {
-        auto [process, new_transport] = TRY(WebView::Process::spawn_with_transport(ProcessType::WebRTCClient, options, capture_output));
-        process.set_owner_child_id(client.child_id());
-        transport = move(new_transport);
-        return move(process);
-    }));
+    return launch_process_for_one_renderer(client, "ladybird-webrtc"sv, move(arguments), WebRTCClient::sandbox_policy(network_access));
+}
 
-    return transport->release_for_transfer();
+ErrorOr<IPC::TransportHandle> launch_web_gpu_process(WebContentClient& client)
+{
+    return launch_process_for_one_renderer(client, "ladybird-webgpu"sv, {}, WebGPU::sandbox_policy());
 }
 
 ErrorOr<NonnullRefPtr<AudioServerControlClient>> launch_audio_server_process(u64 owner_child_id, IsPrivate is_private)

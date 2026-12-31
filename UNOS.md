@@ -64,6 +64,10 @@ libraries too. It works for ARM64 and x86-64 Linux.
   starts. Transition types and transitions between pages are not there yet.
 - **The share button.** `navigator.share()` and `navigator.canShare()` hand text and links to the window's program, which
   asks the person where they should go. Files are not taken yet.
+- **WebCodecs, the decoding half.** Pages can decode video (H.264, VP8, VP9, AV1) and sound (AAC, Opus, MP3, FLAC) picture
+  by picture with `VideoDecoder` and `AudioDecoder`, draw a `VideoFrame` to a canvas or to WebGL, and hand frames, sound
+  and chunks to workers. The media server decodes, as it does for films. The encoders are not there yet, and
+  `VideoEncoder` and `AudioEncoder` do not exist, so pages can tell.
 
 ## Where the Rust work stands
 

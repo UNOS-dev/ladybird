@@ -342,6 +342,7 @@ private:
     virtual void send_to_app_script(Web::PageId page_id, Web::HTML::CrossProcessId document_id, Utf16String text) override;
     virtual void evaluate_for_app(Web::PageId page_id, u64 request_id, String source) override;
     virtual void set_touch_points(i32 count) override;
+    virtual void share_closed(Web::PageId page_id, bool shared) override;
     virtual void color_picker_update(Web::PageId page_id, Optional<Color> picked_color, Web::HTML::ColorPickerUpdateState state) override;
     virtual void date_picker_closed(Web::PageId page_id, Optional<Utf16String> picked_value) override;
     virtual void file_picker_closed(Web::PageId page_id, Vector<Web::HTML::SelectedFile> selected_files) override;

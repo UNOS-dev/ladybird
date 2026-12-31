@@ -325,6 +325,7 @@ pub(crate) mod navigator;
 #[cfg(not(test))]
 pub(crate) mod navigator_mixins;
 #[cfg(not(test))]
+pub(crate) mod navigator_share;
 pub(crate) mod navigator_ua_data;
 #[cfg(not(test))]
 pub(crate) mod numbers;

@@ -355,6 +355,7 @@ static_assert(to_underlying(DOM::PolicyControlledFeature::EncryptedMedia) == 3);
 static_assert(to_underlying(DOM::PolicyControlledFeature::Geolocation) == 7);
 static_assert(to_underlying(DOM::PolicyControlledFeature::PublickeyCredentialsCreate) == 10);
 static_assert(to_underlying(DOM::PolicyControlledFeature::PublickeyCredentialsGet) == 11);
+static_assert(to_underlying(DOM::PolicyControlledFeature::WebShare) == 13);
 
 bool web_bindings_document_is_allowed_to_use_feature(DOM::Document* document, u8 feature)
 {

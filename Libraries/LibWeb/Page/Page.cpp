@@ -176,6 +176,7 @@ void Page::visit_edges(GC::Cell::Visitor& visitor)
     m_active_media_session_tracker->visit_edges(visitor);
     visitor.visit(m_window_rect_observer);
     visitor.visit(m_on_pending_dialog_closed);
+    visitor.visit(m_on_share_answer);
     visitor.visit(m_pending_clipboard_requests);
     visitor.visit(m_pending_spell_check_requests);
     visitor.visit(m_spell_checking_settled_callbacks);
@@ -1668,6 +1669,22 @@ void Page::on_pending_dialog_closed()
         m_on_pending_dialog_closed->function()();
         m_on_pending_dialog_closed = nullptr;
     }
+}
+
+void Page::request_share(Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url, GC::Ref<GC::Function<void(bool)>> on_answer)
+{
+    if (m_on_share_answer) {
+        on_answer->function()(false);
+        return;
+    }
+    m_on_share_answer = on_answer;
+    m_client->page_did_request_share(title, text, url);
+}
+
+void Page::share_closed(bool shared)
+{
+    if (auto on_answer = exchange(m_on_share_answer, nullptr))
+        on_answer->function()(shared);
 }
 
 void Page::did_request_color_picker(GC::Weak<HTML::HTMLInputElement> target, Color current_color)

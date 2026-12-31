@@ -408,4 +408,5 @@ endpoint HubServer
     view_answer_app_call(u64 view_id, u64 call_id, Optional<Utf16String> answer) =|
     view_send_to_app_script(u64 view_id, String document, Utf16String text) =|
     view_evaluate_for_app(u64 view_id, u64 request_id, String source) =|
+    view_share_closed(u64 view_id, bool shared) =|
 }

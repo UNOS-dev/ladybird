@@ -3948,6 +3948,22 @@ static bool another_page_awaits(RefPtr<WebContentPage> const& owner, WebContentP
     return owner && owner->is_open() && owner.ptr() != &requesting_page;
 }
 
+void ViewImplementation::did_request_share(Badge<WebContentPage>, WebContentPage& requesting_page, Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url)
+{
+    if (another_page_awaits(m_share_page, requesting_page) || !on_request_share) {
+        requesting_page.async_share_closed(false);
+        return;
+    }
+    m_share_page = requesting_page;
+    on_request_share(title, text, url);
+}
+
+void ViewImplementation::share_closed(bool shared)
+{
+    if (auto target = exchange(m_share_page, nullptr))
+        target->async_share_closed(shared);
+}
+
 void ViewImplementation::did_request_color_picker(Badge<WebContentPage>, WebContentPage& requesting_page, Color current_color)
 {
     if (another_page_awaits(m_color_picker_page, requesting_page)) {

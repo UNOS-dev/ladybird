@@ -595,4 +595,7 @@ endpoint HubClient
     // A frame's app script told the app something. A call ID other than 0 wants an answer, which only that frame gets.
     view_app_call(u64 view_id, u64 call_id, String document, String origin, bool is_top_level, Utf16String text) =|
     view_evaluated_for_app(u64 view_id, u64 request_id, Optional<Utf16String> json) =|
+
+    // A page asks the person to share something with somebody.
+    view_request_share(u64 view_id, Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url) =|
 }

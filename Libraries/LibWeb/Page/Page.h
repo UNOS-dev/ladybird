@@ -415,6 +415,11 @@ public:
     void add_unloading_canceled_check(Badge<HTML::CheckUnloadingCanceledState>, GC::Ref<HTML::CheckUnloadingCanceledState>);
     void remove_unloading_canceled_check(Badge<HTML::CheckUnloadingCanceledState>, GC::Ref<HTML::CheckUnloadingCanceledState>);
 
+    // https://w3c.github.io/web-share/#share-method
+    // NB: A page shares one thing at a time. The UI answers whether it was shared.
+    void request_share(Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url, GC::Ref<GC::Function<void(bool)>> on_answer);
+    void share_closed(bool shared);
+
     void did_request_color_picker(GC::Weak<HTML::HTMLInputElement> target, Color current_color);
     void color_picker_update(Optional<Color> picked_color, HTML::ColorPickerUpdateState state);
 
@@ -828,6 +833,7 @@ private:
     DevicePixelRect m_last_select_dropdown_rect;
     u64 m_select_dropdown_request_id { 0 };
     Optional<Utf16String> m_value_before_color_picker;
+    GC::Ptr<GC::Function<void(bool)>> m_on_share_answer;
     Utf16String m_pending_date_picker_input_type;
 
     HashMap<u64, ClipboardRequest> m_pending_clipboard_requests;
@@ -1182,6 +1188,7 @@ public:
     virtual void page_did_reply_to_extension_event([[maybe_unused]] HTML::CrossProcessId document_id, [[maybe_unused]] Optional<String> content_script_extension_uuid, [[maybe_unused]] u64 token, [[maybe_unused]] bool has_listeners, [[maybe_unused]] bool has_response, [[maybe_unused]] Optional<String> response_json, [[maybe_unused]] Optional<String> error) { }
 
     // https://html.spec.whatwg.org/multipage/input.html#show-the-picker,-if-applicable
+    virtual void page_did_request_share([[maybe_unused]] Optional<Utf16String> const& title, [[maybe_unused]] Optional<Utf16String> const& text, [[maybe_unused]] Optional<Utf16String> const& url) { }
     virtual void page_did_request_color_picker([[maybe_unused]] Color current_color) { }
     virtual void page_did_request_date_picker([[maybe_unused]] Utf16String input_type, [[maybe_unused]] Utf16String value, [[maybe_unused]] Utf16String minimum, [[maybe_unused]] Utf16String maximum) { }
     virtual void page_did_request_file_picker([[maybe_unused]] HTML::FileFilter const& accepted_file_types, Web::HTML::AllowMultipleFiles) { }

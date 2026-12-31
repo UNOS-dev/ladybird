@@ -4141,6 +4141,12 @@ void ConnectionFromClient::prompt_closed(Web::PageId page_id, Optional<Utf16Stri
         page->page().prompt_closed(move(response));
 }
 
+void ConnectionFromClient::share_closed(Web::PageId page_id, bool shared)
+{
+    if (auto page = this->page(page_id); page.has_value())
+        page->page().share_closed(shared);
+}
+
 void ConnectionFromClient::color_picker_update(Web::PageId page_id, Optional<Color> picked_color, Web::HTML::ColorPickerUpdateState state)
 {
     if (auto page = this->page(page_id); page.has_value())

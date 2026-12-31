@@ -2682,6 +2682,11 @@ void WebContentPage::did_request_file_for_webdriver(u64 command_id, ByteString p
         async_handle_file_return(0, file.release_value(), request_id);
 }
 
+void WebContentPage::did_request_share(Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url)
+{
+    view().did_request_share({}, *this, move(title), move(text), move(url));
+}
+
 void WebContentPage::did_request_color_picker(Color current_color)
 {
     view().did_request_color_picker({}, *this, current_color);

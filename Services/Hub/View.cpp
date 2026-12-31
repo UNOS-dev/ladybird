@@ -459,6 +459,7 @@ void View::forward_callbacks_to_ui(bool is_tab)
             did_capture_pointer();
     };
 
+    on_request_share = forward_event<Messages::HubClient::ViewRequestShare>(*this);
     on_request_color_picker = forward_event<Messages::HubClient::ViewRequestColorPicker>(*this);
 
     on_request_paste_confirmation = [this](Function<void(bool)> on_answer) {

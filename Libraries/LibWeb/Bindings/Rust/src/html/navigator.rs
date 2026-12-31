@@ -62,6 +62,8 @@ use crate::storage_api::storage_manager::StorageManager;
 use crate::web_locks::lock_manager::LockManager;
 use crate::webidl::promise::react_to_promise_with_callbacks;
 
+pub(crate) use crate::html::navigator_share::ShareData;
+
 unsafe extern "C" {
     fn web_html_beacon_keepalive_maximum_size() -> u64;
 }
@@ -69,7 +71,7 @@ unsafe extern "C" {
 // https://html.spec.whatwg.org/multipage/system-state.html#navigator
 #[derive(Trace)]
 pub(crate) struct Navigator {
-    window: CppWindow,
+    pub(super) window: CppWindow,
 
     // https://w3c.github.io/clipboard-apis/#dom-navigator-clipboard
     clipboard: OnceCell<Ref<Clipboard>>,
@@ -98,6 +100,10 @@ pub(crate) struct Navigator {
 
     // https://w3c.github.io/permissions/#navigator-and-workernavigator-extension
     permissions: OnceCell<Ref<Permissions>>,
+
+    // https://w3c.github.io/web-share/#dfn-sharepromise
+    // [[sharePromise]]
+    pub(super) share_promise: Cell<Option<StoredPromise>>,
 
     // https://html.spec.whatwg.org/multipage/system-state.html#dom-navigator-plugins
     plugins: OnceCell<Ref<PluginArray>>,
@@ -136,6 +142,7 @@ impl Navigator {
             media_session: OnceCell::new(),
             credentials: OnceCell::new(),
             battery_promise: Cell::new(None),
+            share_promise: Cell::new(None),
             permissions: OnceCell::new(),
             plugins: OnceCell::new(),
             mime_types: OnceCell::new(),
@@ -146,7 +153,7 @@ impl Navigator {
         navigator
     }
 
-    fn settings(&self) -> CppEnvironmentSettingsObject {
+    pub(super) fn settings(&self) -> CppEnvironmentSettingsObject {
         relevant_settings_object(self.window.realm().global_object())
     }
 

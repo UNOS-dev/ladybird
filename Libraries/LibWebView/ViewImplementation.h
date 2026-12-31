@@ -646,6 +646,7 @@ public:
     void authentication_closed(AuthenticationRequestId, Optional<AuthenticationStore::Credentials>);
     // Nothing unless the page is covered, which it stays for as long as anything keeps this.
     RefPtr<PageCoverHold> page_cover_hold() const { return m_page_cover_hold.strong_ref(); }
+    void share_closed(bool shared);
     void color_picker_update(Optional<Color> picked_color, Web::HTML::ColorPickerUpdateState state);
     void date_picker_closed(Optional<Utf16String> picked_value);
     void file_picker_closed(Vector<Web::HTML::SelectedFile> selected_files);
@@ -858,6 +859,7 @@ public:
     // go of the pointer as the lock ends. The host of the document that locks the pointer, which the UI names to the
     // user, is empty for an opaque origin.
     Function<void(bool locked, String const& host)> on_pointer_lock_change;
+    Function<void(Optional<Utf16String> const& title, Optional<Utf16String> const& text, Optional<Utf16String> const& url)> on_request_share;
     Function<void(Color current_color)> on_request_color_picker;
     Function<void(Utf16String const& input_type, Utf16String const& value, Utf16String const& minimum, Utf16String const& maximum)> on_request_date_picker;
     Function<void(WebContentPage& requesting_page, u64 request_id, Web::HTML::CrossProcessId document_id)> on_request_geolocation_position;
@@ -924,6 +926,7 @@ public:
     void did_request_image_context_menu(Badge<WebContentPage>, WebContentPage& requesting_page, Gfx::IntPoint content_position, Web::HTML::PreparedNavigationDescriptor, bool image_can_be_copied, Optional<Web::HTML::PreparedNavigationDescriptor> link_navigation, Optional<String> image_mime_type);
     void did_request_media_context_menu(Badge<WebContentPage>, WebContentPage& requesting_page, Gfx::IntPoint content_position, Web::MediaContextMenu, Optional<Web::HTML::PreparedNavigationDescriptor>);
 
+    void did_request_share(Badge<WebContentPage>, WebContentPage& requesting_page, Optional<Utf16String> title, Optional<Utf16String> text, Optional<Utf16String> url);
     void did_request_color_picker(Badge<WebContentPage>, WebContentPage& requesting_page, Color current_color);
     void did_request_date_picker(Badge<WebContentPage>, WebContentPage& requesting_page, Utf16String input_type, Utf16String value, Utf16String minimum, Utf16String maximum);
     void did_request_file_picker(Badge<WebContentPage>, WebContentPage& requesting_page, Web::HTML::FileFilter const& accepted_file_types, Web::HTML::AllowMultipleFiles);
@@ -1487,6 +1490,7 @@ protected:
     bool m_swallows_escape_key_up { false };
     Web::ViewportIsFullscreen m_is_fullscreen { Web::ViewportIsFullscreen::No };
 
+    RefPtr<WebContentPage> m_share_page;
     RefPtr<WebContentPage> m_color_picker_page;
     RefPtr<WebContentPage> m_date_picker_page;
     RefPtr<WebContentPage> m_file_picker_page;

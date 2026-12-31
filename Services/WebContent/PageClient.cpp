@@ -2389,6 +2389,11 @@ Optional<Web::FileAPI::SerializedBlobURLEntry> PageClient::page_did_request_blob
     return response->take_entry();
 }
 
+void PageClient::page_did_request_share(Optional<Utf16String> const& title, Optional<Utf16String> const& text, Optional<Utf16String> const& url)
+{
+    client().async_did_request_share(m_id, title, text, url);
+}
+
 void PageClient::page_did_request_color_picker(Color current_color)
 {
     client().async_did_request_color_picker(m_id, current_color);

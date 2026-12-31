@@ -1422,6 +1422,12 @@ void HubConnection::view_pointer_lock_change(u64 view_id, bool locked, String ho
         view->on_pointer_lock_change(locked, host);
 }
 
+void HubConnection::view_request_share(u64 view_id, Optional<Utf16String>, Optional<Utf16String>, Optional<Utf16String>)
+{
+    // FIXME: Offer the ways to share that the desktop has.
+    async_view_share_closed(view_id, false);
+}
+
 void HubConnection::view_request_color_picker(u64 view_id, Color current_color)
 {
     if (auto* view = RemoteView::find(view_id); view && view->on_request_color_picker)

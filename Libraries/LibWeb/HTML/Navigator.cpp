@@ -10,8 +10,11 @@
 #include <LibCore/System.h>
 #include <LibFetch/Loader/LoaderConfig.h>
 #include <LibWeb/Fetch/Fetching/ClientContextSnapshots.h>
+#include <LibWeb/HTML/EventLoop/Task.h>
 #include <LibWeb/HTML/Scripting/Environments.h>
+#include <LibWeb/HTML/Window.h>
 #include <LibWeb/Loader/ResourceLoader.h>
+#include <LibWeb/Page/Page.h>
 #include <LibWebCommon/Loader/UserAgent.h>
 
 namespace Web::HTML {
@@ -25,6 +28,9 @@ void web_html_preferred_languages(void* context, void (*on_language)(void*, Read
 bool web_html_global_privacy_control_enabled();
 u32 web_html_hardware_concurrency();
 u64 web_html_physical_memory_bytes();
+
+// Called by Bindings/Rust/src/html/navigator_share.rs.
+void web_html_navigator_share(Window*, FlatPtr title, FlatPtr text, FlatPtr url, GC::Cell* cell, void (*steps)(void*, bool));
 }
 
 void web_html_environment_default_user_agent_value(EnvironmentSettingsObject* settings, void* context, void (*on_value)(void*, ReadonlyBytes))
@@ -58,6 +64,18 @@ u32 web_html_hardware_concurrency()
 u64 web_html_physical_memory_bytes()
 {
     return Core::System::physical_memory_bytes();
+}
+
+void web_html_navigator_share(Window* window, FlatPtr title, FlatPtr text, FlatPtr url, GC::Cell* cell, void (*steps)(void*, bool))
+{
+    auto string_of = [](FlatPtr raw) -> Optional<Utf16String> {
+        return raw ? Optional<Utf16String> { Utf16String::from_raw(raw) } : OptionalNone {};
+    };
+    window->page().request_share(string_of(title), string_of(text), string_of(url), GC::create_function(GC::Heap::the(), GC::captures(GC::Ref { *cell }, GC::Ref { *window }, steps), [](auto& cell, auto& window, auto& steps, bool shared) {
+        queue_global_task(Task::Source::UserInteraction, relevant_settings_object(*window), GC::create_function(GC::Heap::the(), GC::captures(cell, steps, shared), [](auto& cell, auto& steps, auto& shared) {
+            steps(cell.ptr(), shared);
+        }));
+    }));
 }
 
 }

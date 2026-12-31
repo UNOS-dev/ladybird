@@ -686,6 +686,7 @@ impl Handler for Rc<Service> {
         view_prompt_closed => ViewPromptClosed,
         view_authentication_closed => ViewAuthenticationClosed,
         view_color_picker_update => ViewColorPickerUpdate,
+        view_share_closed => ViewShareClosed,
         view_date_picker_closed => ViewDatePickerClosed,
         view_select_dropdown_closed => ViewSelectDropdownClosed,
         view_toggle_page_mute_state => ViewTogglePageMuteState,

@@ -42,6 +42,8 @@ StringView policy_controlled_feature_token(PolicyControlledFeature feature)
         return "publickey-credentials-get"sv;
     case PolicyControlledFeature::WindowManagement:
         return "window-management"sv;
+    case PolicyControlledFeature::WebShare:
+        return "web-share"sv;
     }
     VERIFY_NOT_REACHED();
 }
@@ -78,6 +80,8 @@ DefaultAllowlist default_allowlist(PolicyControlledFeature feature)
     case PolicyControlledFeature::PublickeyCredentialsGet:
     // https://w3c.github.io/window-management/#api-permission-policy-integration
     case PolicyControlledFeature::WindowManagement:
+    // https://w3c.github.io/web-share/#permissions-policy
+    case PolicyControlledFeature::WebShare:
         return DefaultAllowlist::Self;
     // https://html.spec.whatwg.org/multipage/infrastructure.html#focus-without-user-activation-feature
     // AD-HOC: Allow cross-origin script focus as in Chromium and Firefox; the specification's default is "self".
